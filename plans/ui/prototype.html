@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TalentMatch — UI prototype (fictional data)</title>
+<style>
+  :root{
+    --blue:#005EB8; --dark:#003087; --green:#007F3B; --amber:#FFB81C; --red:#D5281B;
+    --grey1:#4C6272; --grey3:#AEB7BD; --grey4:#D8DDE0; --pale:#F0F4F5; --text:#212B32;
+    --white:#fff; --focus:#FFEB3B; --pale-blue:#E8F1FA; --pale-green:#E6F2EB; --pale-amber:#FFF4DC;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Frutiger,"Frutiger W01",Arial,sans-serif;color:var(--text);background:var(--pale);font-size:16px;line-height:1.5}
+  a{color:var(--blue)}
+  :focus-visible{outline:4px solid transparent;box-shadow:0 -2px var(--focus),0 4px var(--text);background:var(--focus)}
+  button:focus-visible{background:var(--focus);color:var(--text)}
+  .proto-banner{background:var(--amber);padding:6px 24px;font-size:14px;font-weight:600}
+  header{background:var(--blue);color:#fff}
+  .hdr{display:flex;align-items:center;gap:24px;padding:14px 24px;max-width:1360px;margin:0 auto}
+  .logo{border:2px dashed #fff;padding:4px 10px;font-size:12px;font-weight:700;letter-spacing:.5px}
+  .brand{font-size:22px;font-weight:700}
+  .brand small{display:block;font-size:13px;font-weight:400;opacity:.9}
+  .hdr .user{margin-left:auto;font-size:14px}
+  nav.main{background:var(--dark)}
+  nav.main ul{list-style:none;margin:0 auto;padding:0 24px;display:flex;gap:4px;max-width:1360px}
+  nav.main button{background:none;border:0;color:#fff;font:inherit;padding:12px 16px;cursor:pointer;border-bottom:4px solid transparent}
+  nav.main button[aria-current="page"]{border-bottom-color:#fff;font-weight:700}
+  main{max-width:1360px;margin:0 auto;padding:24px}
+  h1{font-size:32px;margin:0 0 8px} h2{font-size:24px;margin:0 0 12px} h3{font-size:19px;margin:0 0 8px}
+  .lede{font-size:19px;color:var(--grey1);margin:0 0 24px}
+  .screen{display:none} .screen.active{display:block}
+  .card{background:#fff;border:1px solid var(--grey4);padding:20px;margin-bottom:20px}
+  .grid{display:grid;gap:20px}
+  .g4{grid-template-columns:repeat(4,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g2{grid-template-columns:repeat(2,1fr)}
+  @media (max-width:900px){.g4,.g3,.g2{grid-template-columns:1fr}}
+  .kpi .v{font-size:36px;font-weight:700;color:var(--dark)} .kpi .l{color:var(--grey1);font-size:14px}
+  .kpi .d{font-size:13px;color:var(--green);font-weight:600}
+  .btn{display:inline-block;background:var(--green);color:#fff;border:0;border-radius:4px;box-shadow:0 4px 0 #00401e;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;margin:0 8px 8px 0}
+  .btn.secondary{background:#fff;color:var(--blue);box-shadow:0 4px 0 var(--blue);border:2px solid var(--blue)}
+  .btn.grey{background:var(--grey1);box-shadow:0 4px 0 #263139}
+  .btn.small{padding:6px 12px;font-size:14px}
+  .btn.warn{background:#fff;color:var(--text);border:2px solid var(--grey1);box-shadow:0 4px 0 var(--grey1)}
+  table{width:100%;border-collapse:collapse;background:#fff}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--grey4);vertical-align:top;font-size:15px}
+  th{font-size:14px;color:var(--grey1);font-weight:700;background:#fafbfb}
+  tbody tr.click{cursor:pointer} tbody tr.click:hover{background:var(--pale-blue)}
+  tbody tr.sel{background:var(--pale-blue);box-shadow:inset 4px 0 var(--blue)}
+  .tag{display:inline-block;padding:2px 8px;font-size:13px;font-weight:700;border:1px solid;white-space:nowrap}
+  .t-strong{color:#00401e;background:var(--pale-green);border-color:var(--green)}
+  .t-good{color:var(--dark);background:var(--pale-blue);border-color:var(--blue)}
+  .t-possible{color:#5c4400;background:var(--pale-amber);border-color:#c78a00}
+  .t-weak{color:var(--grey1);background:var(--pale);border-color:var(--grey3)}
+  .t-live{color:#00401e;background:var(--pale-green);border-color:var(--green)}
+  .t-draft{color:var(--grey1);background:var(--pale);border-color:var(--grey3)}
+  .t-run{color:var(--dark);background:var(--pale-blue);border-color:var(--blue)}
+  .t-red{color:#6b140e;background:#fbe9e7;border-color:var(--red)}
+  .src{display:inline-block;font-size:12px;padding:1px 6px;border-radius:10px;background:var(--pale);border:1px solid var(--grey4);margin:0 4px 4px 0}
+  .bar{height:10px;background:var(--grey4);width:110px;display:inline-block;vertical-align:middle;margin-right:6px}
+  .bar > span{display:block;height:100%}
+  .chips{display:flex;gap:4px}
+  .chip{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;border:1px solid}
+  .c-met{background:var(--pale-green);border-color:var(--green);color:#00401e}
+  .c-part{background:var(--pale-amber);border-color:#c78a00;color:#5c4400}
+  .c-none{background:#fff;border-color:var(--grey3);color:var(--grey1)}
+  .callout{border-left:8px solid var(--blue);background:var(--pale-blue);padding:14px 18px;margin:0 0 20px}
+  .callout.warn{border-color:var(--amber);background:var(--pale-amber)}
+  .muted{color:var(--grey1);font-size:14px}
+  .flex{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .between{justify-content:space-between}
+  .pill-filter{border:2px solid var(--grey3);background:#fff;padding:8px 14px;cursor:pointer;font:inherit;font-size:15px;text-align:left}
+  .pill-filter[aria-pressed="true"]{border-color:var(--blue);box-shadow:inset 0 -4px var(--blue)}
+  .pill-filter b{display:block;font-size:24px}
+  input[type=text],input[type=search],select,textarea{font:inherit;border:2px solid var(--text);padding:8px;width:100%;background:#fff}
+  textarea{min-height:180px}
+  label.f{display:block;font-weight:700;margin:12px 0 4px}
+  .stepper{display:flex;gap:0;margin:0 0 20px;padding:0;list-style:none}
+  .stepper li{flex:1;padding:10px 12px;background:#fff;border:1px solid var(--grey4);font-size:14px;color:var(--grey1)}
+  .stepper li.done{background:var(--pale-green);color:#00401e;font-weight:700}
+  .stepper li.now{background:var(--blue);color:#fff;font-weight:700}
+  .crit-row{display:grid;grid-template-columns:110px 1fr 160px 110px 40px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--grey4)}
+  .seg{display:inline-flex;border:2px solid var(--grey1)} .seg button{border:0;background:#fff;font:inherit;font-size:13px;padding:4px 8px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--blue);color:#fff}
+  .progress{height:16px;background:var(--grey4)} .progress > span{display:block;height:100%;background:var(--blue);transition:width .6s}
+  /* drawer — candidate detail ke liye side panel */
+  .drawer{position:fixed;top:0;right:0;height:100vh;width:min(620px,100%);background:#fff;box-shadow:-6px 0 24px rgba(0,0,0,.2);transform:translateX(100%);transition:transform .25s;overflow:auto;z-index:20}
+  .drawer.open{transform:none}
+  .drawer .dh{background:var(--dark);color:#fff;padding:18px 22px;position:sticky;top:0}
+  .drawer .db{padding:20px 22px 120px}
+  .drawer .df{position:fixed;bottom:0;width:min(620px,100%);background:#fff;border-top:1px solid var(--grey4);padding:14px 22px}
+  .close{float:right;background:none;border:2px solid #fff;color:#fff;font:inherit;padding:2px 10px;cursor:pointer}
+  .crit{border:1px solid var(--grey4);padding:12px 14px;margin-bottom:10px}
+  .crit details summary{cursor:pointer;color:var(--blue);font-size:14px;margin-top:6px}
+  blockquote{margin:8px 0 0;padding:8px 12px;border-left:4px solid var(--grey3);background:var(--pale);font-size:14px}
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;z-index:10}.scrim.open{display:block}
+  .modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;padding:24px;width:min(480px,92%);z-index:30;display:none;border-top:8px solid var(--blue)}
+  .modal.open{display:block}
+  .chart-row{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .chart-row .lbl{width:170px;font-size:14px}
+  .chart-row .track{flex:1;background:var(--pale);height:26px;position:relative}
+  .chart-row .track span{display:block;height:100%}
+  .chart-row .num{width:60px;text-align:right;font-weight:700;font-size:14px}
+  .legend{display:flex;gap:16px;font-size:13px;color:var(--grey1);margin-top:8px}
+  .legend i{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:middle}
+  .tabs{display:flex;gap:0;border-bottom:1px solid var(--grey3);margin:0 0 20px}
+  .tabs button{background:none;border:0;font:inherit;padding:10px 16px;cursor:pointer;color:var(--blue);border-bottom:4px solid transparent}
+  .tabs button[aria-selected="true"]{color:var(--text);font-weight:700;border-bottom-color:var(--blue);background:#fff}
+  .conn{border-top:4px solid var(--grey3)} .conn.ok{border-top-color:var(--green)} .conn.blocked{border-top-color:var(--red)}
+  dl.sl{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;margin:10px 0;font-size:14px} dl.sl dt{color:var(--grey1)} dl.sl dd{margin:0}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="proto-banner" role="note">PROTOTYPE — all candidates, vacancies and figures are fictional. Not connected to any system.</div>
+<header>
+  <div class="hdr">
+    <span class="logo" aria-label="Trust logo placeholder">[ TRUST LOGO ]</span>
+    <div class="brand">TalentMatch<small>AI-assisted shortlisting · Recruitment</small></div>
+    <div class="user">Signed in as <b>A. Recruiter</b> · Recruitment Team</div>
+  </div>
+</header>
+<nav class="main" aria-label="Main">
+  <ul>
+    <li><button data-nav="dashboard" aria-current="page">Dashboard</button></li>
+    <li><button data-nav="new">New vacancy</button></li>
+    <li><button data-nav="shortlist">Shortlist</button></li>
+    <li><button data-nav="compare">Compare</button></li>
+    <li><button data-nav="reports">Reports</button></li>
+    <li><button data-nav="admin">Admin</button></li>
+  </ul>
+</nav>
+
+<main>
+<!-- ============ DASHBOARD ============ -->
+<section class="screen active" id="s-dashboard" aria-labelledby="h-dash">
+  <div class="flex between">
+    <div><h1 id="h-dash">Good afternoon</h1><p class="lede">You have 3 shortlists ready to review.</p></div>
+    <button class="btn" data-nav="new">+ Create vacancy from JD</button>
+  </div>
+  <div class="grid g4">
+    <div class="card kpi"><div class="v">12</div><div class="l">Active vacancies</div><div class="d">+3 this month</div></div>
+    <div class="card kpi"><div class="v">1,284</div><div class="l">Candidates assessed (Dec)</div><div class="d">across 4 sources</div></div>
+    <div class="card kpi"><div class="v">2.1 days</div><div class="l">Median time to shortlist</div><div class="d">▼ from 9.4 days before pilot</div></div>
+    <div class="card kpi"><div class="v">27</div><div class="l">Decisions awaiting review</div><div class="d" style="color:var(--grey1)">oldest 2 days</div></div>
+  </div>
+  <div class="grid g3">
+    <div class="card" style="grid-column:span 2">
+      <h2>Your vacancies</h2>
+      <table>
+        <thead><tr><th scope="col">Vacancy</th><th scope="col">Band</th><th scope="col">Status</th><th scope="col">Sources</th><th scope="col">Strong / assessed</th><th scope="col">Updated</th></tr></thead>
+        <tbody id="vac-body"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Needs your attention</h2>
+      <ul style="padding-left:18px;margin:0">
+        <li><a href="#" data-nav="shortlist">Staff Nurse — AMU</a>: run finished, 14 strong matches</li>
+        <li style="margin-top:8px"><a href="#" data-nav="shortlist">6 low-confidence assessments</a> to read carefully</li>
+        <li style="margin-top:8px"><a href="#" data-nav="new">Physiotherapist Band 5</a>: person spec awaiting your confirmation</li>
+        <li style="margin-top:8px">Talent-pool consent renewals due for <b>212</b> people (Jan)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ NEW VACANCY ============ -->
+<section class="screen" id="s-new" aria-labelledby="h-new">
+  <h1 id="h-new">Create a vacancy</h1>
+  <ol class="stepper" id="new-stepper"><li class="now">1. Add the job description</li><li>2. Check the person specification</li><li>3. Choose sources and run</li></ol>
+
+  <div id="step1" class="card">
+    <div class="grid g2">
+      <div><label class="f" for="jd-title">Job title</label><input id="jd-title" type="text" value="Staff Nurse — Acute Medical Unit"></div>
+      <div class="grid g2" style="gap:12px">
+        <div><label class="f" for="jd-band">Agenda for Change band</label><select id="jd-band"><option>Band 5</option><option selected>Band 6</option><option>Band 7</option></select></div>
+        <div><label class="f" for="jd-group">Staff group</label><select id="jd-group"><option selected>Nursing &amp; Midwifery</option><option>Allied Health Professionals</option><option>Admin &amp; Clerical</option></select></div>
+      </div>
+    </div>
+    <label class="f" for="jd-text">Paste the job description and person specification</label>
+    <p class="muted" style="margin:0 0 6px">Or <a href="#">upload a .docx or .pdf</a>. Do not include candidate details.</p>
+    <textarea id="jd-text">We are looking for an enthusiastic, compassionate Band 6 Staff Nurse to join our busy Acute Medical Unit. The post holder will be NMC registered (Adult) with post-registration experience in acute medicine, IV drug administration competency, and the ability to lead a shift. A mentorship / practice assessor qualification is desirable…</textarea>
+    <p><button class="btn" data-step="2">Extract person specification</button></p>
+  </div>
+
+  <div id="step2" class="card" hidden>
+    <div class="callout warn"><b>Check these criteria carefully.</b> The AI drafted them from your JD. The shortlist is only as good as these criteria, and you are responsible for them.</div>
+    <div class="crit-row" style="font-weight:700;font-size:14px;color:var(--grey1)"><span>Type</span><span>Criterion</span><span>Importance</span><span>Knockout</span><span></span></div>
+    <div id="crit-list"></div>
+    <p style="margin-top:14px"><button class="btn secondary small">+ Add criterion</button></p>
+    <details class="muted"><summary>How the score is calculated</summary><p>Overall = 75% essential criteria + 25% desirable criteria, weighted by importance. Met = 1, partly met = 0.5, not evidenced = 0. Knockouts that are not evidenced are flagged for checking. They never reject a candidate automatically.</p></details>
+    <p><button class="btn secondary" data-step="1">Back</button><button class="btn" data-step="3">Confirm criteria</button></p>
+  </div>
+
+  <div id="step3" class="card" hidden>
+    <h2>Where should we look?</h2>
+    <table>
+      <thead><tr><th scope="col">Use</th><th scope="col">Source</th><th scope="col">Route</th><th scope="col">Status</th><th scope="col">Pool size</th></tr></thead>
+      <tbody>
+        <tr><td><input type="checkbox" checked aria-label="Use Trust talent pool"></td><td><b>Trust talent pool (HRM/ATS)</b></td><td class="muted">Read-only API</td><td><span class="tag t-live">Available</span></td><td>8,420</td></tr>
+        <tr><td><input type="checkbox" checked aria-label="Use inbound applications"></td><td><b>Inbound applications</b></td><td class="muted">Advert apply link</td><td><span class="tag t-live">Available</span></td><td>63</td></tr>
+        <tr><td><input type="checkbox" checked aria-label="Use NHS Jobs"></td><td><b>NHS Jobs applicants</b></td><td class="muted">Trust's own applicants</td><td><span class="tag t-live">Available</span></td><td>1,950</td></tr>
+        <tr><td><input type="checkbox" aria-label="Use LinkedIn"></td><td><b>LinkedIn</b></td><td class="muted">Recruiter System Connect via ATS partner</td><td><span class="tag t-draft">Needs licence</span></td><td>—</td></tr>
+        <tr><td><input type="checkbox" disabled aria-label="Job boards unavailable"></td><td><b>Licensed job-board CV search</b></td><td class="muted">CV-search API</td><td><span class="tag t-red">Disabled by policy</span></td><td>—</td></tr>
+      </tbody>
+    </table>
+    <div class="grid g2" style="margin-top:20px">
+      <div class="card" style="margin:0"><h3>Blind shortlisting <span class="tag t-live">On</span></h3><p class="muted">Names, photos, age, address and other personal details are hidden from the AI and from you until you shortlist someone. Recommended by your Trust's EDI policy.</p></div>
+      <div class="card" style="margin:0"><label class="f" for="topn" style="margin-top:0">Candidates to assess in depth</label><select id="topn"><option>100</option><option selected>200</option><option>500</option></select><p class="muted">Estimated time: about 4 minutes</p></div>
+    </div>
+    <p style="margin-top:16px"><button class="btn secondary" data-step="2">Back</button><button class="btn" id="start-run">Start shortlisting</button></p>
+  </div>
+
+  <div id="step4" class="card" hidden aria-live="polite">
+    <h2>Finding and assessing candidates…</h2>
+    <ol class="stepper" id="run-stepper"><li>Sourcing</li><li>Parsing &amp; de-duplicating</li><li>Matching</li><li>Assessing criteria</li><li>Ready</li></ol>
+    <div id="run-sources"></div>
+    <p class="muted">You can leave this page. We'll notify you when the shortlist is ready.</p>
+    <p><button class="btn" id="goto-shortlist" hidden data-nav="shortlist">View shortlist</button></p>
+  </div>
+</section>
+
+<!-- ============ SHORTLIST ============ -->
+<section class="screen" id="s-shortlist" aria-labelledby="h-sl">
+  <p class="muted" style="margin:0"><a href="#" data-nav="dashboard">Vacancies</a> › Staff Nurse — Acute Medical Unit (Band 6)</p>
+  <div class="flex between"><h1 id="h-sl">Shortlist</h1><span class="muted">Run completed 19 Dec 2026, 14:32 · 200 assessed from 10,433 · blind mode on</span></div>
+  <div class="tabs" role="tablist"><button role="tab">Person spec</button><button role="tab">Sources</button><button role="tab" aria-selected="true">Shortlist</button><button role="tab" data-nav="compare">Compare</button><button role="tab">Activity</button></div>
+
+  <div class="flex" id="band-filters" style="margin-bottom:16px"></div>
+  <div class="flex" style="margin-bottom:12px">
+    <div style="flex:1;min-width:220px"><label class="f" for="q" style="margin:0 0 4px">Search reasons and skills</label><input type="search" id="q" placeholder="e.g. IV, sepsis, shift lead"></div>
+    <div style="width:220px"><label class="f" for="fsrc" style="margin:0 0 4px">Source</label><select id="fsrc"><option value="">All sources</option><option>Talent pool</option><option>NHS Jobs</option><option>Inbound</option></select></div>
+    <div style="align-self:flex-end"><label><input type="checkbox" id="fess"> All essentials evidenced</label></div>
+    <div style="align-self:flex-end"><button class="btn secondary small" id="cmp-btn" data-nav="compare">Compare selected (0)</button></div>
+  </div>
+  <div class="card" style="padding:0;overflow:auto">
+    <table>
+      <thead><tr><th scope="col"><span class="sr">Select</span></th><th scope="col">#</th><th scope="col">Candidate</th><th scope="col">Match</th><th scope="col" title="Essential criteria: ✓ met, ½ partly met, – not evidenced">Essentials</th><th scope="col">Why</th><th scope="col">Source</th><th scope="col">Status</th></tr></thead>
+      <tbody id="sl-body"></tbody>
+    </table>
+  </div>
+  <p class="muted">Rankings are recommendations. You make every shortlisting decision, and a reason is recorded each time.</p>
+</section>
+
+<!-- ============ COMPARE ============ -->
+<section class="screen" id="s-compare" aria-labelledby="h-cmp">
+  <p class="muted" style="margin:0"><a href="#" data-nav="shortlist">Shortlist</a> › Compare</p>
+  <h1 id="h-cmp">Compare candidates</h1>
+  <p class="lede">Side by side against your person specification.</p>
+  <div class="card" style="padding:0;overflow:auto"><table id="cmp-table"></table></div>
+</section>
+
+<!-- ============ REPORTS ============ -->
+<section class="screen" id="s-reports" aria-labelledby="h-rep">
+  <div class="flex between"><h1 id="h-rep">Reports</h1><div><select style="width:auto"><option>All vacancies · Last 90 days</option><option>Staff Nurse — AMU</option></select> <button class="btn secondary small">Export PDF</button><button class="btn secondary small">Export CSV</button></div></div>
+  <div class="grid g4">
+    <div class="card kpi"><div class="v">78%</div><div class="l">Time to shortlist reduced</div></div>
+    <div class="card kpi"><div class="v">31%</div><div class="l">Shortlisted from talent pool (re-engaged)</div></div>
+    <div class="card kpi"><div class="v">24%</div><div class="l">Decisions that differ from AI band</div><div class="d" style="color:var(--grey1)">healthy range 10–40%</div></div>
+    <div class="card kpi"><div class="v">0</div><div class="l">Fairness alerts open</div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h2>Recruitment funnel</h2><div id="funnel"></div></div>
+    <div class="card"><h2>Source effectiveness</h2><div id="sources"></div>
+      <div class="legend"><span><i style="background:var(--grey3)"></i>Assessed</span><span><i style="background:var(--blue)"></i>Shortlisted</span></div></div>
+    <div class="card"><h2>Score distribution — Staff Nurse AMU</h2><div id="hist" style="display:flex;align-items:flex-end;gap:6px;height:180px;border-bottom:2px solid var(--text);padding-top:10px"></div>
+      <div class="flex between muted" style="font-size:12px"><span>0</span><span>Weak</span><span>Possible</span><span>Good</span><span>Strong</span><span>100</span></div></div>
+    <div class="card"><h2>Fairness monitor <span class="tag t-good">EDI lead view</span></h2>
+      <p class="muted">Selection-rate ratio at shortlist stage compared with the highest-rate group, using volunteered equal-opportunities data only. Below 0.8 is flagged. Groups under 10 people are suppressed.</p>
+      <table><thead><tr><th scope="col">Characteristic</th><th scope="col">Lowest ratio</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        <tr><td>Ethnicity</td><td>0.91</td><td><span class="tag t-live">Within range</span></td></tr>
+        <tr><td>Sex</td><td>0.96</td><td><span class="tag t-live">Within range</span></td></tr>
+        <tr><td>Disability</td><td>0.87</td><td><span class="tag t-live">Within range</span></td></tr>
+        <tr><td>Age band</td><td>0.83</td><td><span class="tag t-possible">Watch</span></td></tr>
+        <tr><td>Religion or belief</td><td>—</td><td><span class="tag t-draft">Suppressed (small groups)</span></td></tr>
+      </tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ADMIN ============ -->
+<section class="screen" id="s-admin" aria-labelledby="h-adm">
+  <h1 id="h-adm">Connectors &amp; policy</h1>
+  <p class="lede">A source can only be switched on once its licence, lawful basis and DPIA reference are recorded.</p>
+  <div class="grid g3" id="conn-grid"></div>
+</section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-labelledby="dr-title" role="dialog" aria-modal="true"></aside>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
+  <h2 id="m-title">Record your decision</h2>
+  <p id="m-desc" class="muted"></p>
+  <label class="f" for="m-reason">Reason</label>
+  <select id="m-reason"></select>
+  <label class="f" for="m-note">Notes (optional)</label>
+  <textarea id="m-note" style="min-height:80px"></textarea>
+  <p style="margin-top:14px"><button class="btn" id="m-ok">Save decision</button><button class="btn secondary" id="m-cancel">Cancel</button></p>
+</div>
+
+<script>
+// Saara data fictional hai — koi real candidate nahi (U-04)
+const CRITERIA = [
+  {id:'e1',kind:'Essential',text:'Current NMC registration (Adult)',w:'High',ko:true},
+  {id:'e2',kind:'Essential',text:'Post-registration experience in an acute medical setting',w:'High',ko:false},
+  {id:'e3',kind:'Essential',text:'IV drug administration competency',w:'Med',ko:false},
+  {id:'e4',kind:'Essential',text:'Demonstrates NHS values: compassion and patient-centred care',w:'Med',ko:false},
+  {id:'d1',kind:'Desirable',text:'Mentorship / practice assessor qualification',w:'Med',ko:false},
+  {id:'d2',kind:'Desirable',text:'Experience leading a shift',w:'High',ko:false},
+];
+const V = {m:'met',p:'partial',n:'none'};
+const CANDS = [
+  {ref:'C-1042',score:91,band:'strong',conf:0.9,src:['Talent pool'],v:'mmmmmm',why:'4 yrs AMU incl. 18 months as shift lead; practice assessor since 2024.',status:'',internal:true},
+  {ref:'C-0877',score:86,band:'strong',conf:0.88,src:['NHS Jobs','Talent pool'],v:'mmmmpm',why:'Acute medicine and sepsis lead experience; mentorship course in progress.',status:'Shortlisted'},
+  {ref:'C-1311',score:82,band:'strong',conf:0.81,src:['Inbound'],v:'mmmmnm',why:'Strong acute and IV experience; regularly coordinates night shifts.',status:''},
+  {ref:'C-0562',score:76,band:'good',conf:0.84,src:['Talent pool'],v:'mmpmmp',why:'Cardiology ward background (acute-adjacent); IV competent; assessor qualified.',status:''},
+  {ref:'C-1209',score:71,band:'good',conf:0.62,src:['NHS Jobs'],v:'mmmpnn',why:'2 yrs ED experience; values evidence is brief. Read carefully (low confidence).',status:'',flag:'Low confidence'},
+  {ref:'C-0990',score:64,band:'possible',conf:0.79,src:['Inbound'],v:'nmmmmm',why:'Experienced acute nurse (overseas); NMC PIN not stated. Check the register.',status:'',flag:'Verify registration'},
+  {ref:'C-0734',score:58,band:'possible',conf:0.77,src:['Talent pool'],v:'mpmmnn',why:'Community nursing background; some acute placements; IV competent.',status:'Hold'},
+  {ref:'C-1388',score:41,band:'weak',conf:0.83,src:['NHS Jobs'],v:'mnpmnn',why:'Newly qualified; acute experience limited to student placements.',status:''},
+];
+const EVIDENCE = {
+  e1:['NMC PIN listed; Adult field; registered 2019.','"Registered Nurse (Adult) — NMC PIN provided, revalidated 2025"'],
+  e2:['4 years on an Acute Medical Unit (2021–present).','"Staff Nurse, Acute Medical Unit, 32-bed admissions unit (2021 – present)"'],
+  e3:['IV competency signed off, including central lines.','"Completed Trust IV therapy & CVAD competency package (2022)"'],
+  e4:['Gives a specific patient-experience example and a Freedom to Speak Up role.','"Introduced a carer-passport huddle that reduced complaints on the unit…"'],
+  d1:['Practice assessor qualification held.','"Practice Supervisor & Assessor preparation, completed 2024"'],
+  d2:['Shift lead for 18 months, including nights.','"Nurse in charge on rotation since mid-2023, coordinating up to 6 staff"'],
+};
+const BAND_LABEL = {strong:'Strong match',good:'Good match',possible:'Possible match',weak:'Weak match'};
+const BAND_COLOR = {strong:'var(--green)',good:'var(--blue)',possible:'#c78a00',weak:'var(--grey3)'};
+const selected = new Set(['C-1042','C-0877','C-0562']);
+let bandFilter = '';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const chip = (c) => c === 'm' ? '<span class="chip c-met" aria-label="met">✓</span>'
+  : c === 'p' ? '<span class="chip c-part" aria-label="partly met">½</span>'
+  : '<span class="chip c-none" aria-label="not evidenced">–</span>';
+const bandTag = (b) => `<span class="tag t-${b}">${BAND_LABEL[b]}</span>`;
+const verdictTag = (c) => c === 'm' ? '<span class="tag t-strong">✓ Met</span>'
+  : c === 'p' ? '<span class="tag t-possible">½ Partly met</span>' : '<span class="tag t-weak">– Not evidenced</span>';
+
+// Navigation — simple screen switcher
+function go(name){
+  $$('.screen').forEach((s) => s.classList.toggle('active', s.id === 's-' + name));
+  $$('nav.main button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.nav === name));
+  $$('nav.main button[aria-current]').forEach((b) => b.setAttribute('aria-current','page'));
+  if (name === 'compare') renderCompare();
+  window.scrollTo(0,0);
+}
+document.addEventListener('click', (e) => {
+  const n = e.target.closest('[data-nav]');
+  if (n){ e.preventDefault(); go(n.dataset.nav); }
+  const s = e.target.closest('[data-step]');
+  if (s) showStep(Number(s.dataset.step));
+});
+
+// Dashboard table
+const VACS = [
+  ['Staff Nurse — Acute Medical Unit','6','<span class="tag t-live">Shortlist ready</span>','3','14 / 200','Today'],
+  ['Physiotherapist — MSK','5','<span class="tag t-draft">Spec to confirm</span>','—','—','Today'],
+  ['Medical Secretary — Cardiology','4','<span class="tag t-run">Assessing…</span>','2','— / 120','Today'],
+  ['Clinical Nurse Specialist — Diabetes','7','<span class="tag t-live">Shortlist ready</span>','3','6 / 88','Yesterday'],
+  ['Healthcare Assistant — Elderly Care','3','<span class="tag t-live">Interviewing</span>','2','22 / 200','12 Dec'],
+];
+$('#vac-body').innerHTML = VACS.map((r) => `<tr class="click" data-nav="shortlist"><td><a href="#">${r[0]}</a></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td></tr>`).join('');
+
+// New vacancy steps
+function showStep(n){
+  [1,2,3,4].forEach((i) => { $('#step'+i).hidden = i !== n; });
+  $$('#new-stepper li').forEach((li,i) => { li.className = i+1 < n ? 'done' : i+1 === n ? 'now' : ''; });
+}
+const seg = (val) => ['Low','Med','High'].map((o) => `<button aria-pressed="${o===val}">${o}</button>`).join('');
+$('#crit-list').innerHTML = CRITERIA.map((c) => `
+  <div class="crit-row">
+    <span class="tag ${c.kind==='Essential'?'t-good':'t-draft'}">${c.kind}</span>
+    <input type="text" value="${c.text}" aria-label="Criterion text">
+    <span class="seg" role="group" aria-label="Importance">${seg(c.w)}</span>
+    <label><input type="checkbox" ${c.ko?'checked':''}> Knockout</label>
+    <button class="btn warn small" aria-label="Remove criterion" style="margin:0">✕</button>
+  </div>`).join('');
+$('#crit-list').addEventListener('click', (e) => {
+  const b = e.target.closest('.seg button'); if (!b) return;
+  [...b.parentElement.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+});
+
+$('#start-run').addEventListener('click', () => {
+  showStep(4);
+  $$('#new-stepper li').forEach((li) => { li.className = 'done'; });
+  const srcs = [['Trust talent pool',8420],['NHS Jobs applicants',1950],['Inbound applications',63]];
+  $('#run-sources').innerHTML = srcs.map((s,i) => `<div style="margin:12px 0"><div class="flex between"><b>${s[0]}</b><span class="muted" id="rs${i}">0 found</span></div><div class="progress"><span id="rp${i}" style="width:0"></span></div></div>`).join('');
+  let t = 0;
+  const steps = $$('#run-stepper li');
+  // Demo ke liye fake progress — asli app mein SSE se aayega
+  const iv = setInterval(() => {
+    t++;
+    srcs.forEach((s,i) => { const p = Math.min(100, t*22 + i*5); $('#rp'+i).style.width = p+'%'; $('#rs'+i).textContent = Math.round(s[1]*p/100).toLocaleString('en-GB') + ' found'; });
+    steps.forEach((li,i) => { li.className = i < Math.floor(t/1.2) ? 'done' : i === Math.floor(t/1.2) ? 'now' : ''; });
+    if (t >= 6){ clearInterval(iv); steps.forEach((li) => { li.className = 'done'; }); $('#goto-shortlist').hidden = false; }
+  }, 600);
+});
+
+// Shortlist
+function renderFilters(){
+  const counts = {strong:0,good:0,possible:0,weak:0};
+  CANDS.forEach((c) => counts[c.band]++);
+  $('#band-filters').innerHTML = `<button class="pill-filter" aria-pressed="${bandFilter===''}" data-band=""><b>${CANDS.length}</b>All assessed</button>` +
+    Object.keys(counts).map((b) => `<button class="pill-filter" aria-pressed="${bandFilter===b}" data-band="${b}" style="border-left:6px solid ${BAND_COLOR[b]}"><b>${counts[b]}</b>${BAND_LABEL[b]}</button>`).join('');
+}
+$('#band-filters').addEventListener('click', (e) => { const b = e.target.closest('[data-band]'); if (!b) return; bandFilter = b.dataset.band; renderFilters(); renderShortlist(); });
+['#q','#fsrc','#fess'].forEach((s) => $(s).addEventListener('input', renderShortlist));
+
+function renderShortlist(){
+  const q = $('#q').value.toLowerCase(), src = $('#fsrc').value, ess = $('#fess').checked;
+  const rows = CANDS.filter((c) => (!bandFilter || c.band === bandFilter)
+    && (!q || c.why.toLowerCase().includes(q))
+    && (!src || c.src.includes(src))
+    && (!ess || c.v.slice(0,4) === 'mmmm'));
+  $('#sl-body').innerHTML = rows.map((c) => `
+    <tr class="click ${selected.has(c.ref)?'sel':''}" data-ref="${c.ref}" tabindex="0">
+      <td><input type="checkbox" data-pick="${c.ref}" ${selected.has(c.ref)?'checked':''} aria-label="Select ${c.ref} to compare"></td>
+      <td><b>${CANDS.indexOf(c)+1}</b></td>
+      <td><b>${c.ref}</b>${c.internal?'<br><span class="muted">Internal</span>':''}</td>
+      <td style="white-space:nowrap"><span class="bar" role="img" aria-label="Score ${c.score} out of 100"><span style="width:${c.score}%;background:${BAND_COLOR[c.band]}"></span></span><b>${c.score}</b><br>${bandTag(c.band)}</td>
+      <td><div class="chips">${[...c.v.slice(0,4)].map(chip).join('')}</div></td>
+      <td style="max-width:360px">${c.why}${c.flag?`<br><span class="tag t-possible" style="margin-top:4px">⚑ ${c.flag}</span>`:''}</td>
+      <td>${c.src.map((s) => `<span class="src">${s}</span>`).join('')}</td>
+      <td>${c.status?`<span class="tag ${c.status==='Shortlisted'?'t-live':'t-draft'}">${c.status}</span>`:'<span class="muted">To review</span>'}</td>
+    </tr>`).join('') || '<tr><td colspan="8">No candidates match these filters.</td></tr>';
+  $('#cmp-btn').textContent = `Compare selected (${selected.size})`;
+}
+$('#sl-body').addEventListener('click', (e) => {
+  const pick = e.target.closest('[data-pick]');
+  if (pick){ pick.checked ? selected.add(pick.dataset.pick) : selected.delete(pick.dataset.pick); renderShortlist(); return; }
+  const tr = e.target.closest('tr[data-ref]'); if (tr) openDrawer(tr.dataset.ref);
+});
+$('#sl-body').addEventListener('keydown', (e) => { const tr = e.target.closest('tr[data-ref]'); if (tr && e.key === 'Enter') openDrawer(tr.dataset.ref); });
+
+// Candidate detail drawer
+let lastFocus = null, current = null;
+function openDrawer(ref){
+  const c = CANDS.find((x) => x.ref === ref); current = c; lastFocus = document.activeElement;
+  const gaps = CRITERIA.filter((k,i) => c.v[i] !== 'm');
+  $('#drawer').innerHTML = `
+    <div class="dh"><button class="close" id="dr-close">Close ✕</button>
+      <div id="dr-title" style="font-size:24px;font-weight:700">${c.ref}</div>
+      <div style="opacity:.9">${c.src.join(' · ')} · Personal details hidden (blind mode)</div></div>
+    <div class="db">
+      <div class="flex" style="margin-bottom:16px">
+        <div style="font-size:44px;font-weight:700;color:var(--dark)">${c.score}<span style="font-size:18px;color:var(--grey1)">/100</span></div>
+        <div>${bandTag(c.band)}<br><span class="muted">AI confidence ${Math.round(c.conf*100)}%${c.conf<0.7?' — read carefully':''}</span></div>
+      </div>
+      <div class="callout"><b>Why this ranking</b> <span class="tag t-good" style="margin-left:6px">AI recommendation</span><p style="margin:6px 0 0">${c.why}</p></div>
+      <h3>Criteria breakdown</h3>
+      ${CRITERIA.map((k,i) => `<div class="crit">
+        <div class="flex between"><span><span class="muted">${k.kind}${k.ko?' · knockout':''}</span><br><b>${k.text}</b></span>${verdictTag(c.v[i])}</div>
+        ${c.v[i]!=='n' ? `<p style="margin:6px 0 0;font-size:15px">${EVIDENCE[k.id][0]}</p><details><summary>Show evidence from CV</summary><blockquote>${EVIDENCE[k.id][1]}</blockquote></details>`
+          : `<p style="margin:6px 0 0;font-size:15px" class="muted">No evidence found in the CV. This does not mean the candidate lacks it. ${k.ko?'<b>Check before deciding.</b>':'Consider asking at interview.'}</p>`}
+      </div>`).join('')}
+      ${gaps.length ? `<h3 style="margin-top:20px">To verify / ask at interview</h3><ul>${gaps.map((g) => `<li>${g.ko?'Verify on the NMC register: ':''}Ask about <b>${g.text.toLowerCase()}</b>.</li>`).join('')}</ul>` : ''}
+    </div>
+    <div class="df"><span class="muted" style="display:block;margin-bottom:6px">Your decision (a reason is recorded)</span>
+      <button class="btn" data-dec="Shortlist">Shortlist</button><button class="btn secondary" data-dec="Hold">Hold</button><button class="btn grey" data-dec="Decline">Decline</button></div>`;
+  $('#drawer').classList.add('open'); $('#scrim').classList.add('open');
+  $('#dr-close').focus();
+}
+function closeDrawer(){ $('#drawer').classList.remove('open'); $('#scrim').classList.remove('open'); if (lastFocus) lastFocus.focus(); }
+$('#scrim').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape'){ if ($('#modal').classList.contains('open')) closeModal(); else closeDrawer(); } });
+$('#drawer').addEventListener('click', (e) => {
+  if (e.target.id === 'dr-close') closeDrawer();
+  const d = e.target.closest('[data-dec]'); if (d) openModal(d.dataset.dec);
+});
+
+// Decision modal — reason hamesha required (Art. 22 meaningful review)
+const REASONS = {
+  Shortlist:['Meets all essential criteria','Strong relevant experience','Meets criteria — verify registration at interview','Other'],
+  Hold:['Need to verify registration / qualification','Awaiting more applications','Possible fit for another vacancy','Other'],
+  Decline:['Essential criterion clearly not met (state which)','Insufficient relevant experience for band','Candidate withdrew','Other'],
+};
+let decision = '';
+function openModal(d){
+  decision = d;
+  $('#m-title').textContent = `${d}: ${current.ref}`;
+  $('#m-desc').textContent = d === 'Decline' ? 'Declining is recorded with your name and reason. The AI band alone is not a valid reason.' : `AI band: ${BAND_LABEL[current.band]}. Your decision and reason are recorded in the audit log.`;
+  $('#m-reason').innerHTML = '<option value="">Choose a reason</option>' + REASONS[d].map((r) => `<option>${r}</option>`).join('');
+  $('#modal').classList.add('open'); $('#m-reason').focus();
+}
+function closeModal(){ $('#modal').classList.remove('open'); }
+$('#m-cancel').addEventListener('click', closeModal);
+$('#m-ok').addEventListener('click', () => {
+  if (!$('#m-reason').value){ $('#m-reason').style.borderColor = 'var(--red)'; $('#m-reason').focus(); return; }
+  $('#m-reason').style.borderColor = '';
+  current.status = decision === 'Shortlist' ? 'Shortlisted' : decision === 'Hold' ? 'Hold' : 'Declined';
+  closeModal(); closeDrawer(); renderShortlist();
+});
+
+// Compare
+function renderCompare(){
+  const cs = CANDS.filter((c) => selected.has(c.ref)).slice(0,4);
+  if (!cs.length){ $('#cmp-table').innerHTML = '<tr><td>Select candidates on the shortlist to compare.</td></tr>'; return; }
+  $('#cmp-table').innerHTML = `<thead><tr><th scope="col" style="width:28%">Criterion</th>${cs.map((c) => `<th scope="col"><span style="font-size:18px;color:var(--text)">${c.ref}</span><br>${bandTag(c.band)} <b>${c.score}</b></th>`).join('')}</tr></thead>
+  <tbody>${CRITERIA.map((k,i) => `<tr><th scope="row" style="background:#fff;color:var(--text)"><span class="muted">${k.kind}</span><br>${k.text}</th>${cs.map((c) => `<td>${verdictTag(c.v[i])}${c.v[i]!=='n'?`<div class="muted" style="margin-top:4px">${EVIDENCE[k.id][0]}</div>`:''}</td>`).join('')}</tr>`).join('')}
+  <tr><th scope="row" style="background:#fff">Sources</th>${cs.map((c) => `<td>${c.src.map((s) => `<span class="src">${s}</span>`).join('')}</td>`).join('')}</tr>
+  <tr><th scope="row" style="background:#fff">Decision</th>${cs.map((c) => `<td><button class="btn small" data-cmp="${c.ref}">Open &amp; decide</button></td>`).join('')}</tr></tbody>`;
+}
+$('#cmp-table').addEventListener('click', (e) => { const b = e.target.closest('[data-cmp]'); if (b){ go('shortlist'); openDrawer(b.dataset.cmp); } });
+
+// Reports — simple CSS bar charts
+const FUNNEL = [['Sourced',10433],['Assessed in depth',2400],['Shortlisted',186],['Interviewed',94],['Offered',31]];
+$('#funnel').innerHTML = FUNNEL.map((f) => `<div class="chart-row"><span class="lbl">${f[0]}</span><span class="track"><span style="width:${Math.max(2,Math.sqrt(f[1]/FUNNEL[0][1])*100)}%;background:var(--blue)"></span></span><span class="num">${f[1].toLocaleString('en-GB')}</span></div>`).join('') + '<p class="muted">Bar length uses a square-root scale so the later stages stay visible.</p>';
+const SRC = [['Trust talent pool',1350,72],['NHS Jobs applicants',780,58],['Inbound applications',270,56]];
+$('#sources').innerHTML = SRC.map((s) => `<div class="chart-row"><span class="lbl">${s[0]}</span><span class="track"><span style="width:${s[1]/14}%;background:var(--grey3);position:absolute;top:0;left:0"></span><span style="width:${s[2]/14}%;background:var(--blue);position:absolute;top:0;left:0"></span></span><span class="num">${s[2]} / ${s[1]}</span></div>`).join('');
+const HIST = [2,4,7,11,16,22,27,25,19,14,9,6];
+$('#hist').innerHTML = HIST.map((h,i) => { const x = (i+0.5)*100/12; const col = x>=80?'var(--green)':x>=65?'var(--blue)':x>=45?'#c78a00':'var(--grey3)'; return `<span title="${h} candidates" style="flex:1;height:${h/27*100}%;background:${col}"></span>`; }).join('');
+
+// Admin connectors
+const CONN = [
+  {n:'Trust talent pool (HRM/ATS)',s:'ok',st:'Enabled',lic:'Internal system',lb:'Public task / legitimate interests',dpia:'DPIA-2027-004',sync:'Today 02:00'},
+  {n:'NHS Jobs applicants',s:'ok',st:'Enabled',lic:'NHS Jobs integration terms',lb:'Per NHS Jobs privacy notice',dpia:'DPIA-2027-004',sync:'Today 02:15'},
+  {n:'Inbound applications',s:'ok',st:'Enabled',lic:'—',lb:'Pre-contract steps',dpia:'DPIA-2027-004',sync:'Live'},
+  {n:'LinkedIn (Recruiter System Connect)',s:'',st:'Awaiting contract',lic:'Not recorded',lb:'Legitimate interests (draft)',dpia:'In review',sync:'—'},
+  {n:'Job-board CV search',s:'blocked',st:'Disabled by policy',lic:'Not recorded',lb:'Not recorded',dpia:'Not started',sync:'—'},
+  {n:'Web scraping (any site)',s:'blocked',st:'Not permitted',lic:'Breaches site terms',lb:'No lawful basis established',dpia:'—',sync:'—'},
+];
+$('#conn-grid').innerHTML = CONN.map((c) => `<div class="card conn ${c.s}"><h3>${c.n}</h3><span class="tag ${c.s==='ok'?'t-live':c.s==='blocked'?'t-red':'t-draft'}">${c.st}</span>
+  <dl class="sl"><dt>Licence</dt><dd>${c.lic}</dd><dt>Lawful basis</dt><dd>${c.lb}</dd><dt>DPIA ref</dt><dd>${c.dpia}</dd><dt>Last sync</dt><dd>${c.sync}</dd></dl>
+  <button class="btn small ${c.s==='ok'?'secondary':''}" ${c.s==='ok'?'':'disabled style="opacity:.5;cursor:not-allowed"'}>${c.s==='ok'?'Configure':'Enable'}</button></div>`).join('');
+
+renderFilters(); renderShortlist();
+</script>
+</body>
+</html>
