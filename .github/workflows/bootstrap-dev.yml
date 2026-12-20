@@ -1,0 +1,87 @@
+name: Bootstrap dev
+
+# Pehli baar ke liye, haath se chalao. Registry pehle banti hai, phir images, phir apps.
+# Uske baad deploy-dev.yml har merge par kaam karta hai.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # Azure sign-in with OIDC, no stored password
+
+jobs:
+  bootstrap:
+    name: Create the base resources, then the apps
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      DEPLOYMENT_NAME: talentmatch-dev
+      IMAGE_TAG: ${{ github.sha }}
+      TALENTMATCH_DATABASE_ADMIN_PASSWORD: ${{ secrets.TALENTMATCH_DATABASE_ADMIN_PASSWORD }}
+      TALENTMATCH_TLS_PFX_BASE64: ${{ secrets.TALENTMATCH_TLS_PFX_BASE64 }}
+      TALENTMATCH_TLS_PFX_PASSWORD: ${{ secrets.TALENTMATCH_TLS_PFX_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Part 1: bina apps ke base resources (registry, network, database, Key Vault).
+      - name: Deploy the base resources
+        run: |
+          az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$DEPLOYMENT_NAME" \
+            --template-file infra/main.bicep \
+            --parameters infra/dev.bicepparam deployApps=false
+
+      - name: Read the deployment outputs
+        id: infra
+        run: |
+          outputs() { az deployment group show --resource-group "$RESOURCE_GROUP" --name "$DEPLOYMENT_NAME" --query "properties.outputs.$1.value" --output tsv; }
+          {
+            echo "registry_name=$(outputs registryName)"
+            echo "registry_server=$(outputs registryLoginServer)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the first images
+        env:
+          REGISTRY_NAME: ${{ steps.infra.outputs.registry_name }}
+          REGISTRY_SERVER: ${{ steps.infra.outputs.registry_server }}
+        run: |
+          az acr login --name "$REGISTRY_NAME"
+          docker build --tag "$REGISTRY_SERVER/talentmatch-api:$IMAGE_TAG" backend
+          docker build --tag "$REGISTRY_SERVER/talentmatch-web:$IMAGE_TAG" frontend
+          docker push "$REGISTRY_SERVER/talentmatch-api:$IMAGE_TAG"
+          docker push "$REGISTRY_SERVER/talentmatch-web:$IMAGE_TAG"
+
+      # Part 2: ab images maujood hain, to apps deploy karo.
+      - name: Deploy the web, API and worker
+        env:
+          REGISTRY_SERVER: ${{ steps.infra.outputs.registry_server }}
+        run: |
+          az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$DEPLOYMENT_NAME" \
+            --template-file infra/main.bicep \
+            --parameters infra/dev.bicepparam \
+            --parameters \
+              backendImage="$REGISTRY_SERVER/talentmatch-api:$IMAGE_TAG" \
+              webImage="$REGISTRY_SERVER/talentmatch-web:$IMAGE_TAG"
+
+      - name: Smoke test
+        env:
+          # The dev gateway uses a self-signed certificate.
+          SMOKE_TEST_CURL_OPTIONS: --insecure
+        run: |
+          hostname="$(az deployment group show --resource-group "$RESOURCE_GROUP" --name "$DEPLOYMENT_NAME" --query properties.outputs.gatewayHostname.value --output tsv)"
+          infra/scripts/smoke-test.sh "$hostname"
