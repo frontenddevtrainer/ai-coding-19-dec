@@ -108,6 +108,20 @@ You do not change anything in Azure. You do not merge. You do not deploy.
      in Azure. A fix is not proven until a new deploy and a clean log.
    End the PR text with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
+## Running in GitHub Actions
+
+The workflow `.github/workflows/azure-error-triage.yml` starts you every
+30 minutes when a new error is in the Azure logs. In that mode:
+
+- You have no Azure access. Do not try to run `az` (except `az bicep`).
+- The error is in `picked.json`. A script made it from the raw logs. It keeps
+  only fixed event names, exception types, stack frames and platform reasons.
+  It is the only log data you may use.
+- The branch name is given in the prompt: `fix/azure-<fingerprint>`.
+- A PR made by the workflow does not start the CI checks by itself. Say this in
+  the PR text, and say which gates you ran yourself.
+- If the cause is not in the code, open no PR. End with what a person must do.
+
 ## Your report to the user
 
 Start with the result: PR opened (link), no PR (and why), or a person must
