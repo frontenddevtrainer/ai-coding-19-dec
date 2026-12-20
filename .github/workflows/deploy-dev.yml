@@ -49,6 +49,22 @@ jobs:
             echo "migration_job=$(outputs migrationJobName)"
           } >> "$GITHUB_OUTPUT"
 
+      # Khali value ke saath build pass ho jata hai, par user ko "Sign-in is not set up" dikhta hai.
+      - name: Check the web sign-in variables
+        env:
+          ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+          ENTRA_SPA_CLIENT_ID: ${{ vars.ENTRA_SPA_CLIENT_ID }}
+          ENTRA_API_SCOPE: ${{ vars.ENTRA_API_SCOPE }}
+        run: |
+          missing=0
+          for name in ENTRA_TENANT_ID ENTRA_SPA_CLIENT_ID ENTRA_API_SCOPE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The GitHub variable $name is empty. Set it in the dev environment."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
       - name: Build and push the images
         env:
           REGISTRY_NAME: ${{ steps.infra.outputs.registry_name }}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Mapping
 from enum import StrEnum
@@ -9,13 +10,16 @@ from typing import Protocol
 from uuid import UUID
 
 import jwt
-from jwt import PyJWKClient, PyJWKClientError
+from jwt import PyJWKClient, PyJWKClientError, PyJWKSetError
+from jwt.exceptions import PyJWKClientConnectionError
 
 from talentmatch.auth.user import AuthenticatedUser, Role
 from talentmatch.core.errors import TalentMatchError
 from talentmatch.core.structured_logging import log_event
 
 __all__ = [
+    "JWKS_TIMEOUT_SECONDS",
+    "REQUIRED_SCOPE",
     "AuthenticationError",
     "EntraTokenVerifier",
     "JwksSigningKeySource",
@@ -31,6 +35,10 @@ _ALGORITHMS = ["RS256"]
 # Server clock thoda aage-peeche ho sakta hai. Zyada leeway expired token chalata hai.
 _CLOCK_SKEW_SECONDS = 30
 _REQUIRED_CLAIMS = ["exp", "nbf", "iss", "aud", "oid"]
+# SPA delegated scope. App-only token mein scp nahi hota, isliye woh reject hota hai.
+REQUIRED_SCOPE = "access_as_user"
+# Slow JWKS endpoint health route ko na rokey: 3 second se zyada intezaar nahi.
+JWKS_TIMEOUT_SECONDS = 3
 
 logger = logging.getLogger("talentmatch.auth.verifier")
 
@@ -47,6 +55,7 @@ class RejectionReason(StrEnum):
     WRONG_AUDIENCE = "wrong_audience"
     WRONG_ISSUER = "wrong_issuer"
     MISSING_CLAIM = "missing_claim"
+    MISSING_SCOPE = "missing_scope"
     SIGNING_KEY_UNAVAILABLE = "signing_key_unavailable"
 
 
@@ -95,19 +104,70 @@ def entra_jwks_url(tenant_id: UUID) -> str:
     return f"https://login.microsoftonline.com/{tenant_id}/discovery/v2.0/keys"
 
 
-class JwksSigningKeySource:
-    """Signing keys from the tenant JWKS endpoint. `PyJWKClient` caches them."""
+class JwksClient(Protocol):
+    """The part of `PyJWKClient` that `JwksSigningKeySource` uses."""
 
-    def __init__(self, jwks_url: str) -> None:
-        self._client = PyJWKClient(jwks_url, cache_keys=True)
+    def get_signing_keys(self, refresh: bool = False) -> list[jwt.PyJWK]:
+        """Return the signing keys of the key set."""
+        ...
+
+    def get_signing_key(self, kid: str) -> jwt.PyJWK:
+        """Return the key with this `kid`."""
+        ...
+
+
+class JwksSigningKeySource:
+    """Signing keys from the tenant JWKS endpoint.
+
+    `PyJWKClient` keeps the key set for 5 minutes. A key that Entra removes
+    stops working after that time.
+
+    Args:
+        jwks_url: The URL of the key set.
+        client: Replaces the HTTP client. Tests give a fake here.
+    """
+
+    def __init__(self, jwks_url: str, *, client: JwksClient | None = None) -> None:
+        self._client: JwksClient = client or PyJWKClient(
+            jwks_url, timeout=JWKS_TIMEOUT_SECONDS
+        )
 
     def get_signing_key(self, token: str) -> jwt.PyJWK:
+        """Return the key for the token.
+
+        Raises:
+            AuthenticationError: `INVALID_TOKEN` when the token is bad or its `kid`
+                is not in the key set. `SIGNING_KEY_UNAVAILABLE` when the key set
+                cannot be fetched or read.
+        """
+        kid = _key_id(token)
+        # Pehle key set ki sehat dekhte hain: kharab key set 503, galat kid 401.
         try:
-            return self._client.get_signing_key_from_jwt(token)
-        except PyJWKClientError as err:
+            self._client.get_signing_keys()
+        except (PyJWKClientError, PyJWKSetError, json.JSONDecodeError) as err:
             raise AuthenticationError(RejectionReason.SIGNING_KEY_UNAVAILABLE) from err
-        except jwt.DecodeError as err:
+        try:
+            return self._client.get_signing_key(kid)
+        except PyJWKClientConnectionError as err:
+            # Cache expire hone par refresh fail hua: key set nahi mila.
+            raise AuthenticationError(RejectionReason.SIGNING_KEY_UNAVAILABLE) from err
+        except (PyJWKSetError, json.JSONDecodeError) as err:
+            raise AuthenticationError(RejectionReason.SIGNING_KEY_UNAVAILABLE) from err
+        except PyJWKClientError as err:
+            # Key set theek hai, bas is kid ki key nahi mili.
             raise AuthenticationError(RejectionReason.INVALID_TOKEN) from err
+
+
+def _key_id(token: str) -> str:
+    try:
+        header = jwt.get_unverified_header(token)
+    except jwt.InvalidTokenError as err:
+        raise AuthenticationError(RejectionReason.INVALID_TOKEN) from err
+    kid = header.get("kid")
+    # kid string na ho (int, null) to token galat hai, key set ka kasoor nahi.
+    if not isinstance(kid, str):
+        raise AuthenticationError(RejectionReason.INVALID_TOKEN)
+    return kid
 
 
 class EntraTokenVerifier:
@@ -153,7 +213,14 @@ class EntraTokenVerifier:
         except jwt.InvalidTokenError as err:
             raise AuthenticationError(RejectionReason.INVALID_TOKEN) from err
 
+        _require_scope(claims)
         return _user_from_claims(claims, self._role_groups)
+
+
+def _require_scope(claims: dict[str, object]) -> None:
+    scope = claims.get("scp")
+    if not isinstance(scope, str) or REQUIRED_SCOPE not in scope.split():
+        raise AuthenticationError(RejectionReason.MISSING_SCOPE)
 
 
 def _user_from_claims(

@@ -18,7 +18,7 @@ from talentmatch.auth.verifier import (
     entra_issuer,
     entra_jwks_url,
 )
-from talentmatch.core.settings import AppConfig, load_config
+from talentmatch.core.settings import AppConfig, load_auth_settings, load_config
 from talentmatch.core.structured_logging import configure_logging, log_event
 
 __all__ = ["API_PREFIX", "build_app", "create_app"]
@@ -43,8 +43,9 @@ router = APIRouter(prefix=API_PREFIX)
 HEALTH_PATH = f"{API_PREFIX}/health"
 
 
+# async: sync route threadpool use karta, jahan JWKS fetch atak sakta hai.
 @router.get("/health")
-def get_health() -> HealthStatus:
+async def get_health() -> HealthStatus:
     """Answer the liveness and readiness probes of the container platform."""
     return HealthStatus(status="ok")
 
@@ -85,11 +86,12 @@ def build_app() -> FastAPI:
     config = load_config()
     configure_logging(config.settings.log_level)
     log_event(logger, logging.INFO, "api_starting")
-    settings = config.settings
+    # Entra settings sirf API ko chahiye: worker aur migration job ko nahi.
+    auth_settings = load_auth_settings()
     verifier = EntraTokenVerifier(
-        keys=JwksSigningKeySource(entra_jwks_url(settings.entra_tenant_id)),
-        issuer=entra_issuer(settings.entra_tenant_id),
-        audience=settings.entra_api_audience,
-        role_groups=settings.role_groups(),
+        keys=JwksSigningKeySource(entra_jwks_url(auth_settings.entra_tenant_id)),
+        issuer=entra_issuer(auth_settings.entra_tenant_id),
+        audience=str(auth_settings.entra_api_audience),
+        role_groups=auth_settings.role_groups(),
     )
     return create_app(config, token_verifier=verifier)

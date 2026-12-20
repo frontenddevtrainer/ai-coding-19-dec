@@ -51,12 +51,16 @@ describe("authReducer", () => {
     expect(JSON.stringify(next)).not.toContain("Synthetic User");
   });
 
-  it("keeps the failure reason", () => {
+  it("keeps the failure reason and the error code", () => {
     const next = authReducer(
       { status: "loading_profile" },
-      { type: "failed", reason: "profile" },
+      { type: "failed", reason: "profile", code: "InvalidResponseError" },
     );
 
-    expect(next).toEqual({ status: "failed", reason: "profile" });
+    expect(next).toEqual({
+      status: "failed",
+      reason: "profile",
+      code: "InvalidResponseError",
+    });
   });
 });

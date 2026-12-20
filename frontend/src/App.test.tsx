@@ -88,7 +88,11 @@ describe("AuthView", () => {
   it("does not offer sign-in when the configuration is wrong", () => {
     const html = renderToStaticMarkup(
       <AuthView
-        state={{ status: "failed", reason: "configuration" }}
+        state={{
+          status: "failed",
+          reason: "configuration",
+          code: "configuration_missing",
+        }}
         onSignIn={noop}
         onSignOut={noop}
       />,
@@ -96,5 +100,24 @@ describe("AuthView", () => {
 
     expect(html).toContain("not set up");
     expect(html).not.toContain("<button");
+  });
+});
+
+describe("AuthView failures", () => {
+  it.each([
+    ["sign_in", "Sign-in did not work"],
+    ["sign_out", "Sign-out did not work"],
+    ["profile", "could not load your profile"],
+  ] as const)("shows a different message for the reason %s", (reason, text) => {
+    const html = renderToStaticMarkup(
+      <AuthView
+        state={{ status: "failed", reason, code: "synthetic_code" }}
+        onSignIn={noop}
+        onSignOut={noop}
+      />,
+    );
+
+    expect(html).toContain(text);
+    expect(html).toContain("Error code: synthetic_code");
   });
 });

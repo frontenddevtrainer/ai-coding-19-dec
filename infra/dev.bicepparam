@@ -3,7 +3,7 @@ using './main.bicep'
 param environmentName = 'dev'
 param vnetAddressPrefix = '10.20.0.0/16'
 param logLevel = 'DEBUG'
-// Public values, not secrets. See "Sign-in with Entra ID" in infra/README.md.
+// Ye public values hain, secret nahi. Dekho "Sign-in with Entra ID" infra/README.md mein.
 param entraTenantId = readEnvironmentVariable('TALENTMATCH_ENTRA_TENANT_ID')
 param entraApiAudience = readEnvironmentVariable('TALENTMATCH_ENTRA_API_AUDIENCE')
 param entraGroupRecruiter = readEnvironmentVariable('TALENTMATCH_ENTRA_GROUP_RECRUITER')

@@ -5,6 +5,7 @@ import { useAuth } from "./auth/useAuth";
 const FAILURE_TEXT: Readonly<Record<FailureReason, string>> = {
   configuration: "Sign-in is not set up. Tell the support team.",
   sign_in: "Sign-in did not work. Try again.",
+  sign_out: "Sign-out did not work. Close this browser tab to end the session.",
   profile: "The system could not load your profile. Sign in again.",
 };
 
@@ -41,6 +42,7 @@ export function AuthView({ state, onSignIn, onSignOut }: AuthViewProps) {
       return (
         <>
           <p role="alert">{FAILURE_TEXT[state.reason]}</p>
+          <p>Error code: {state.code}</p>
           {state.reason === "configuration" ? null : (
             <button type="button" onClick={onSignIn}>
               Sign in with your Trust account
@@ -74,7 +76,11 @@ export function ConfigurationProblem() {
   return (
     <Page>
       <AuthView
-        state={{ status: "failed", reason: "configuration" }}
+        state={{
+          status: "failed",
+          reason: "configuration",
+          code: "configuration_missing",
+        }}
         onSignIn={() => undefined}
         onSignOut={() => undefined}
       />

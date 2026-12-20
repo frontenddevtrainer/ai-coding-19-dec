@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# Public values, not secrets. Without them the build works and the app shows a set-up message.
+# Ye public values hain, secret nahi. Inke bina build chalta hai, par app set-up message dikhata hai.
 ARG VITE_ENTRA_TENANT_ID=""
 ARG VITE_ENTRA_CLIENT_ID=""
 ARG VITE_ENTRA_API_SCOPE=""

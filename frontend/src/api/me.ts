@@ -22,7 +22,9 @@ function parseRoles(value: unknown): readonly Role[] {
   return value;
 }
 
-/** JS-17: the response is `unknown` until it passes these checks. */
+// JS-17 deviation: schema library (Zod) ki jagah haath se likhe type guards.
+// Reason: abhi koi nayi dependency nahi (U-08). Reviewer ne Zod ko baad ki dependency maana hai.
+// Response `unknown` rehta hai jab tak yeh checks pass na ho.
 export function parseMe(body: unknown): UserProfile {
   if (typeof body !== "object" || body === null) {
     throw new InvalidResponseError("GET /api/me did not return an object.");

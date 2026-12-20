@@ -26,12 +26,18 @@ logger = logging.getLogger("talentmatch.api.auth")
 _BEARER_PREFIX = "bearer "
 # Body mein detail nahi: attacker ko token ki galti ka pata nahi chalna chahiye.
 _UNAUTHORIZED_BODY = {"detail": "Not authenticated."}
+_UNAVAILABLE_BODY = {"detail": "Service unavailable."}
+# Reason code se status code ek hi jagah tay hota hai. Jo yahan nahi, woh 401.
+_STATUS_BY_REASON = {RejectionReason.SIGNING_KEY_UNAVAILABLE: 503}
+_WEBSOCKET_POLICY_VIOLATION = 1008
 
 
 class AuthMiddleware:
     """Reject each request without a valid token. Only the open paths skip the check.
 
-    Deny by default: a new route is protected without extra code.
+    Deny by default: a new HTTP route is protected without extra code. The
+    middleware closes each WebSocket connection. A WebSocket route needs its own
+    token check first.
     """
 
     def __init__(
@@ -42,6 +48,10 @@ class AuthMiddleware:
         self._open_paths = open_paths
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":
+            # Abhi koi WebSocket route nahi. Future route check se bach na jaye.
+            await send({"type": "websocket.close", "code": _WEBSOCKET_POLICY_VIOLATION})
+            return
         if scope["type"] != "http" or scope["path"] in self._open_paths:
             await self.app(scope, receive, send)
             return
@@ -52,16 +62,23 @@ class AuthMiddleware:
             user = await run_in_threadpool(self._verifier.verify, token)
         except AuthenticationError as err:
             log_event(logger, logging.WARNING, "auth_rejected", reason=err.reason.value)
-            response = JSONResponse(
-                _UNAUTHORIZED_BODY,
-                status_code=401,
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+            response = _rejection_response(err.reason)
             await response(scope, receive, send)
             return
 
         scope.setdefault("state", {})["user"] = user
         await self.app(scope, receive, send)
+
+
+def _rejection_response(reason: RejectionReason) -> JSONResponse:
+    status_code = _STATUS_BY_REASON.get(reason, 401)
+    if status_code == 401:
+        return JSONResponse(
+            _UNAUTHORIZED_BODY,
+            status_code=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return JSONResponse(_UNAVAILABLE_BODY, status_code=status_code)
 
 
 def _bearer_token(header: str | None) -> str:
@@ -77,7 +94,7 @@ def _bearer_token(header: str | None) -> str:
 
 def current_user(request: Request) -> AuthenticatedUser:
     """FastAPI dependency: the user that `AuthMiddleware` authenticated."""
-    user = request.state.user
+    user = getattr(request.state, "user", None)
     if not isinstance(user, AuthenticatedUser):
         # Middleware nahi chala matlab wiring galat hai. Chup-chaap allow nahi (U-03).
         raise TypeError("AuthMiddleware did not run for this request.")

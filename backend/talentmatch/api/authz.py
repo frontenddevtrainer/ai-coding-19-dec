@@ -27,11 +27,18 @@ logger = logging.getLogger("talentmatch.api.authz")
 
 # Body generic hai: client ko pata nahi chalna chahiye ki kaun se roles hain.
 _FORBIDDEN_DETAIL = "Forbidden."
+# Chhupi vacancy par 404: API ye na bataye ki vacancy maujood hai.
+_NOT_FOUND_DETAIL = "Not found."
 
 
 def _forbidden(reason: str) -> HTTPException:
     log_event(logger, logging.WARNING, "access_denied", reason=reason)
     return HTTPException(status_code=403, detail=_FORBIDDEN_DETAIL)
+
+
+def _not_found(reason: str) -> HTTPException:
+    log_event(logger, logging.WARNING, "access_denied", reason=reason)
+    return HTTPException(status_code=404, detail=_NOT_FOUND_DETAIL)
 
 
 def require_roles(*roles: Role) -> Callable[[AuthenticatedUser], AuthenticatedUser]:
@@ -57,11 +64,14 @@ AuditReader = Annotated[AuthenticatedUser, Depends(require_audit_reader)]
 
 
 def authorize_vacancy_view(user: AuthenticatedUser, *, owner_object_id: str) -> None:
-    """Raise 403 if the user cannot see the vacancy. Story #13 calls this.
+    """Raise 404 if the user cannot see the vacancy. Story #13 calls this.
+
+    The answer is the same as for a vacancy that does not exist. A 403 would show
+    that the vacancy exists.
 
     Args:
         user: The authenticated user.
         owner_object_id: The Entra ID object ID of the owner of the vacancy.
     """
     if not can_view_vacancy(user, owner_object_id=owner_object_id):
-        raise _forbidden("vacancy_not_visible")
+        raise _not_found("vacancy_not_visible")

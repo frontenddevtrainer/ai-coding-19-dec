@@ -6,12 +6,22 @@ from collections.abc import Callable
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from talentmatch.api.app import create_app
-from talentmatch.auth.verifier import TokenVerifier
+from talentmatch.api.auth import CurrentUser
+from talentmatch.auth.verifier import (
+    REQUIRED_SCOPE,
+    AuthenticationError,
+    EntraTokenVerifier,
+    RejectionReason,
+    TokenVerifier,
+    entra_issuer,
+)
 from talentmatch.core.correlation import CORRELATION_HEADER
-from talentmatch.core.settings import AppConfig
+from talentmatch.core.settings import AppConfig, AuthSettings
 
 LogReader = Callable[[], list[dict[str, object]]]
 TokenFactory = Callable[..., str]
@@ -62,7 +72,7 @@ def test_request_without_a_token_is_rejected(client: TestClient) -> None:
 
 
 def test_unknown_path_without_a_token_is_rejected(client: TestClient) -> None:
-    # Deny by default: a path without a route must not show that it is missing.
+    # Deny by default: bina route wala path ye na bataye ki woh maujood nahi hai.
     assert client.get("/api/not-a-route").status_code == 401
     assert client.get("/api/openapi.json").status_code == 401
 
@@ -188,24 +198,113 @@ def test_rejection_is_logged_with_a_reason_code_only(
     assert events[0]["reason"] == reason
 
 
+@pytest.mark.parametrize(
+    "claims",
+    [{}, {"exp": int(time.time()) - 3600}, {"aud": "api://another-api"}],
+    ids=["accepted", "expired", "wrong_audience"],
+)
 def test_token_and_claims_never_appear_in_logs(
+    claims: dict[str, object],
     client: TestClient,
     make_token: TokenFactory,
     log_lines: LogReader,
     object_id: str,
 ) -> None:
-    accepted = make_token()
-    expired = make_token(exp=int(time.time()) - 3600)
-    wrong_audience = make_token(aud="api://another-api")
+    token = make_token(**claims)
 
-    client.get("/api/me", headers=bearer(accepted))
-    client.get("/api/me", headers=bearer(expired))
-    client.get("/api/me", headers=bearer(wrong_audience))
-    client.get("/api/me", headers=bearer(accepted[:-4] + "AAAA"))
+    client.get("/api/me", headers=bearer(token))
+    client.get("/api/me", headers=bearer(token[:-4] + "AAAA"))
 
     logged = str(log_lines())
-    for secret in (accepted, expired, wrong_audience):
-        assert secret not in logged
-        assert secret.split(".")[1] not in logged
+    assert token not in logged
+    assert token.split(".")[1] not in logged
     assert "Synthetic User" not in logged
     assert object_id not in logged
+
+
+def test_app_only_token_without_scp_is_rejected(
+    client: TestClient, make_token: TokenFactory
+) -> None:
+    # App-only token: audience sahi hai, par scp claim nahi hota.
+    response = client.get("/api/me", headers=bearer(make_token(scp=None)))
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("scope", ["other_scope", "access_as_user_extra", ""])
+def test_token_with_a_wrong_scope_is_rejected(
+    scope: str, client: TestClient, make_token: TokenFactory
+) -> None:
+    response = client.get("/api/me", headers=bearer(make_token(scp=scope)))
+
+    assert response.status_code == 401
+
+
+def test_token_with_the_scope_among_others_is_accepted(
+    client: TestClient, make_token: TokenFactory
+) -> None:
+    token = make_token(scp=f"other_scope {REQUIRED_SCOPE}")
+
+    assert client.get("/api/me", headers=bearer(token)).status_code == 200
+
+
+def test_missing_scope_is_logged_with_a_reason_code_and_the_same_body(
+    client: TestClient, make_token: TokenFactory, log_lines: LogReader
+) -> None:
+    wrong_scope = client.get("/api/me", headers=bearer(make_token(scp="other")))
+    no_token = client.get("/api/me")
+
+    events = [line for line in log_lines() if line["event"] == "auth_rejected"]
+    assert events[0]["reason"] == "missing_scope"
+    assert wrong_scope.json() == no_token.json()
+
+
+class UnavailableKeySource:
+    def get_signing_key(self, token: str) -> bytes:
+        raise AuthenticationError(RejectionReason.SIGNING_KEY_UNAVAILABLE)
+
+
+def test_unavailable_signing_keys_give_503_with_a_generic_body(
+    app_config: AppConfig,
+    auth_settings: AuthSettings,
+    make_token: TokenFactory,
+    log_lines: LogReader,
+) -> None:
+    verifier = EntraTokenVerifier(
+        keys=UnavailableKeySource(),
+        issuer=entra_issuer(auth_settings.entra_tenant_id),
+        audience=str(auth_settings.entra_api_audience),
+        role_groups=auth_settings.role_groups(),
+    )
+    unavailable_client = TestClient(create_app(app_config, token_verifier=verifier))
+
+    response = unavailable_client.get("/api/me", headers=bearer(make_token()))
+
+    events = [line for line in log_lines() if line["event"] == "auth_rejected"]
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Service unavailable."}
+    assert "WWW-Authenticate" not in response.headers
+    assert events[0]["reason"] == "signing_key_unavailable"
+
+
+def test_websocket_connection_is_closed_by_the_middleware(
+    client: TestClient,
+) -> None:
+    with (
+        pytest.raises(WebSocketDisconnect) as closed,
+        client.websocket_connect("/api/ws"),
+    ):
+        pass
+
+    assert closed.value.code == 1008
+
+
+def test_current_user_raises_a_clear_error_when_the_middleware_did_not_run() -> None:
+    bare_app = FastAPI()
+
+    @bare_app.get("/whoami")
+    def whoami(user: CurrentUser) -> dict[str, str]:
+        return {"object_id": user.object_id}
+
+    with pytest.raises(TypeError, match="AuthMiddleware did not run"):
+        TestClient(bare_app).get("/whoami")

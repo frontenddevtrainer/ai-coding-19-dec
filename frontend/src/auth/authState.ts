@@ -9,7 +9,7 @@ export interface UserProfile {
   readonly roles: readonly Role[];
 }
 
-export type FailureReason = "configuration" | "sign_in" | "profile";
+export type FailureReason = "configuration" | "sign_in" | "sign_out" | "profile";
 
 // JS-12: ek hi state ek samay par, impossible combination compile nahi hoti.
 export type AuthState =
@@ -17,12 +17,17 @@ export type AuthState =
   | { readonly status: "signed_out" }
   | { readonly status: "loading_profile" }
   | { readonly status: "signed_in"; readonly user: UserProfile }
-  | { readonly status: "failed"; readonly reason: FailureReason };
+  | {
+      readonly status: "failed";
+      readonly reason: FailureReason;
+      // Safe code for support. Token ya message ka text kabhi nahi.
+      readonly code: string;
+    };
 
 export type AuthAction =
   | { readonly type: "session_restored"; readonly hasSession: boolean }
   | { readonly type: "profile_loaded"; readonly user: UserProfile }
-  | { readonly type: "failed"; readonly reason: FailureReason }
+  | { readonly type: "failed"; readonly reason: FailureReason; readonly code: string }
   | { readonly type: "signed_out" };
 
 export const initialAuthState: AuthState = { status: "initializing" };
@@ -36,7 +41,7 @@ export function authReducer(state: AuthState, action: AuthAction): AuthState {
       if (state.status !== "loading_profile") return state;
       return { status: "signed_in", user: action.user };
     case "failed":
-      return { status: "failed", reason: action.reason };
+      return { status: "failed", reason: action.reason, code: action.code };
     case "signed_out":
       return { status: "signed_out" };
   }

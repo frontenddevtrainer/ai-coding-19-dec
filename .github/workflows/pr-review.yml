@@ -1,0 +1,91 @@
+name: PR review
+
+# Sirf `opened` par chalta hai, isliye baad ke pushes par dobara review (aur kharcha) nahi hota.
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: AI review
+    # Fork aur Dependabot ke PR ko secrets nahi milte, isliye wahan review fail hi hota.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write # Review post karne ke liye
+    env:
+      OPENCODE_VERSION: 1.19.6
+      REVIEW_MODEL: openrouter/openai/gpt-6.2-sol
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Merge commit nahi, PR ka head chahiye, taaki line numbers diff se match karein.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the OpenRouter key
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "::error::The GitHub secret OPENROUTER_API_KEY is empty. Set it in the repository."
+            exit 1
+          fi
+
+      - name: Install opencode
+        run: npm install --global "opencode-ai@$OPENCODE_VERSION"
+
+      # opencode workspace ke bahar ki files nahi padh sakta, isliye diff andar rakha hai.
+      - name: Write the diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p .pr-review
+          git diff "$BASE_SHA...$HEAD_SHA" -- . \
+            ':(exclude)*package-lock.json' ':(exclude)*uv.lock' > .pr-review/changes.diff
+
+      # Is step ko GitHub token jaan-boojh kar nahi diya: PR ka text model ko behka sakta hai.
+      - name: Review the diff
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Inline config repo ke opencode.json se upar hai, isliye PR ise dheela nahi kar sakta.
+          OPENCODE_CONFIG_CONTENT: |
+            {
+              "share": "disabled",
+              "autoupdate": false,
+              "permission": {
+                "*": "deny",
+                "read": { "*": "allow", "*.env": "deny", "*.env.*": "deny", "*.env.example": "allow" },
+                "glob": "allow",
+                "grep": "allow"
+              }
+            }
+        run: |
+          opencode run --pure --format json --model "$REVIEW_MODEL" \
+            < .github/review-prompt.md > "$RUNNER_TEMP/events.jsonl"
+          # Beech ke messages progress notes hote hain; review sirf aakhri message hai.
+          jq --raw-output --slurp 'map(select(.type == "text") | .part.text) | last // ""' \
+            "$RUNNER_TEMP/events.jsonl" > "$RUNNER_TEMP/review.md"
+          if ! grep --quiet '[^[:space:]]' "$RUNNER_TEMP/review.md"; then
+            echo "::error::The model did not return a review."
+            jq --compact-output 'select(.type == "error")' "$RUNNER_TEMP/events.jsonl"
+            exit 1
+          fi
+          printf '\n---\n_Automatic review by %s. It does not replace a human review._\n' \
+            "$REVIEW_MODEL" >> "$RUNNER_TEMP/review.md"
+
+      - name: Post the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr review "$PR_NUMBER" --comment --body-file "$RUNNER_TEMP/review.md"

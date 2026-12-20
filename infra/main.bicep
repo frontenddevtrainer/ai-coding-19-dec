@@ -18,8 +18,9 @@ param logLevel string = 'INFO'
 @minLength(36)
 @maxLength(36)
 param entraTenantId string
-@description('Audience (aud claim) of access tokens for the API, for example the Application ID URI of the API app registration.')
-@minLength(1)
+@description('Client ID (GUID) of the API app registration. In v2.0 tokens the aud claim has this value. Do not use the api:// URI. It is a public value.')
+@minLength(36)
+@maxLength(36)
 param entraApiAudience string
 
 @description('Object ID (GUID) of the Entra ID security group of the recruiter role. It is a public value.')
@@ -139,7 +140,8 @@ module llm 'modules/llm.bicep' = if (llmEndpointEnabled) {
   }
 }
 
-var containerEnv = [
+// Platform variables: API, worker aur migration job teeno ko milte hain.
+var platformEnv = [
   { name: 'TALENTMATCH_KEY_VAULT_URL', value: data.outputs.keyVaultUrl }
   { name: 'TALENTMATCH_DATABASE_HOST', value: data.outputs.databaseHost }
   { name: 'TALENTMATCH_DATABASE_NAME', value: data.outputs.databaseName }
@@ -147,15 +149,19 @@ var containerEnv = [
   { name: 'TALENTMATCH_DATABASE_USER', value: databaseAdminLogin }
   { name: 'TALENTMATCH_SERVICE_BUS_NAMESPACE', value: data.outputs.serviceBusNamespace }
   { name: 'TALENTMATCH_STORAGE_ACCOUNT_NAME', value: data.outputs.storageAccountName }
+  { name: 'TALENTMATCH_LOG_LEVEL', value: logLevel }
+  // Picks the user-assigned identity for DefaultAzureCredential.
+  { name: 'AZURE_CLIENT_ID', value: appIdentity.properties.clientId }
+]
+
+// Sign-in variables: sirf API ko chahiye (least privilege). Worker aur job ko nahi milte.
+var authEnv = [
   { name: 'TALENTMATCH_ENTRA_TENANT_ID', value: entraTenantId }
   { name: 'TALENTMATCH_ENTRA_API_AUDIENCE', value: entraApiAudience }
   { name: 'TALENTMATCH_ENTRA_GROUP_RECRUITER', value: entraGroupRecruiter }
   { name: 'TALENTMATCH_ENTRA_GROUP_HIRING_MANAGER', value: entraGroupHiringManager }
   { name: 'TALENTMATCH_ENTRA_GROUP_HR_ADMIN', value: entraGroupHrAdmin }
   { name: 'TALENTMATCH_ENTRA_GROUP_IG_AUDITOR', value: entraGroupIgAuditor }
-  { name: 'TALENTMATCH_LOG_LEVEL', value: logLevel }
-  // Picks the user-assigned identity for DefaultAzureCredential.
-  { name: 'AZURE_CLIENT_ID', value: appIdentity.properties.clientId }
 ]
 
 module apps 'modules/apps.bicep' = if (deployApps) {
@@ -170,7 +176,8 @@ module apps 'modules/apps.bicep' = if (deployApps) {
     registryServer: registry.properties.loginServer
     backendImage: backendImage
     webImage: webImage
-    containerEnv: containerEnv
+    platformEnv: platformEnv
+    apiEnv: concat(platformEnv, authEnv)
     apiMaxReplicas: apiMaxReplicas
   }
   dependsOn: [registryPull]

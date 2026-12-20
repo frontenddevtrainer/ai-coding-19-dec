@@ -20,7 +20,7 @@ from talentmatch.core.settings import AppConfig
 LogReader = Callable[[], list[dict[str, object]]]
 TokenFactory = Callable[..., str]
 
-# Same value as the `oid` claim that the `make_token` fixture signs.
+# `make_token` fixture jo `oid` claim sign karta hai, yeh wahi value hai.
 TEST_OBJECT_ID = "11111111-1111-1111-1111-111111111111"
 OTHER_OWNER_ID = "44444444-4444-4444-4444-444444444444"
 ALL_ROLES = list(Role)
@@ -66,7 +66,7 @@ def token_for(
     return build
 
 
-# Matrix: role x capability. Hiring manager owns TEST_OBJECT_ID in the own case.
+# Matrix: role x capability. Own case mein hiring manager TEST_OBJECT_ID ka owner hai.
 @pytest.mark.parametrize(
     ("roles", "path", "status"),
     [
@@ -86,11 +86,11 @@ def token_for(
         ((Role.IG_AUDITOR,), "/api/probe/audit", 200),
         ((), "/api/probe/audit", 403),
         ((Role.RECRUITER,), f"/api/probe/vacancies/{OTHER_OWNER_ID}", 200),
-        ((Role.HIRING_MANAGER,), f"/api/probe/vacancies/{OTHER_OWNER_ID}", 403),
+        ((Role.HIRING_MANAGER,), f"/api/probe/vacancies/{OTHER_OWNER_ID}", 404),
         ((Role.HIRING_MANAGER,), f"/api/probe/vacancies/{TEST_OBJECT_ID}", 200),
         ((Role.HR_ADMIN,), f"/api/probe/vacancies/{OTHER_OWNER_ID}", 200),
-        ((Role.IG_AUDITOR,), f"/api/probe/vacancies/{TEST_OBJECT_ID}", 403),
-        ((), f"/api/probe/vacancies/{TEST_OBJECT_ID}", 403),
+        ((Role.IG_AUDITOR,), f"/api/probe/vacancies/{TEST_OBJECT_ID}", 404),
+        ((), f"/api/probe/vacancies/{TEST_OBJECT_ID}", 404),
     ],
 )
 def test_role_matrix_on_each_protected_route(
@@ -206,6 +206,21 @@ def test_forbidden_body_is_generic(
     )
 
     assert audit.json() == recruiter.json() == {"detail": "Forbidden."}
+
+
+def test_hidden_vacancy_looks_like_a_missing_one(
+    client: TestClient, token_for: Callable[..., dict[str, str]]
+) -> None:
+    hidden = client.get(
+        f"/api/probe/vacancies/{OTHER_OWNER_ID}",
+        headers=token_for(Role.HIRING_MANAGER),
+    )
+    no_rights = client.get(
+        f"/api/probe/vacancies/{TEST_OBJECT_ID}", headers=token_for(Role.IG_AUDITOR)
+    )
+
+    assert hidden.status_code == no_rights.status_code == 404
+    assert hidden.json() == no_rights.json() == {"detail": "Not found."}
 
 
 def test_denial_is_logged_with_a_reason_code_only(
