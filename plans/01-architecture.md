@@ -140,6 +140,7 @@ flowchart TB
 ```
 backend/
   talentmatch/
+    core/
     api/
     domain/
     sourcing/
@@ -157,11 +158,14 @@ backend/
     audit/
     llm/
     workers/
+    migrate.py
   tests/
 ```
 
 | Module | Function |
 |---|---|
+| `core/` | Typed settings, Key Vault access, structured logs and correlation IDs. Other packages import it. |
+| `migrate.py` | The entry point of the migration job. |
 | `api/` | FastAPI routers. All input validation occurs here and only here (`U-03`). |
 | `domain/` | Job, Criterion, Candidate and Assessment. These are pure dataclasses (`PY-06`). |
 | `sourcing/` | One connector for each source. `base.py` holds the `SourceConnector` protocol. |

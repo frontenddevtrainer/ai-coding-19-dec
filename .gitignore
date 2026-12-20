@@ -1,0 +1,26 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+
+# JavaScript
+node_modules/
+dist/
+coverage/
+
+# Secrets and local environment (U-04): nothing like this is ever committed
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+
+# OS and editor
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json

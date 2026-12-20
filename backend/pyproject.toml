@@ -1,0 +1,69 @@
+[project]
+name = "talentmatch"
+version = "0.1.0"
+description = "TalentMatch backend: API and workers for AI-assisted NHS recruitment shortlisting."
+requires-python = ">=3.11"
+dependencies = [
+    "azure-identity>=1.27.1",
+    "azure-keyvault-secrets>=4.12.0",
+    "fastapi>=0.168.3",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "uvicorn>=0.58.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["talentmatch"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+  "E", "F", "W",    # pycodestyle + pyflakes
+  "I",              # import sorting
+  "N",              # pep8-naming
+  "UP",             # pyupgrade — modern syntax (PY-03)
+  "B",              # bugbear — includes mutable defaults (PY-05)
+  "A",              # builtin shadowing
+  "C4",             # comprehension clarity (PY-12)
+  "DTZ",            # naive datetime
+  "LOG", "G",       # logging correctness (PY-07)
+  "PTH",            # pathlib over os.path (PY-11)
+  "RET", "SIM",     # returns and simplifications
+  "TRY",            # exception antipatterns (PY-08)
+  "RUF",
+]
+ignore = ["TRY003"]  # long messages inside raise are fine for us
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]  # assert is the point
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[[tool.mypy.overrides]]
+module = ["untyped_vendor.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "-q --strict-markers --strict-config"
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "mypy>=2.5.0",
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
