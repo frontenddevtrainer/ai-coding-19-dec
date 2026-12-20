@@ -14,6 +14,32 @@ param vnetAddressPrefix string
 param logRetentionDays int = 30
 param logLevel string = 'INFO'
 
+@description('GUID of the Entra ID tenant that signs users in. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraTenantId string
+@description('Client ID (GUID) of the API app registration. In v2.0 tokens the aud claim has this value. Do not use the api:// URI. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraApiAudience string
+
+@description('Object ID (GUID) of the Entra ID security group of the recruiter role. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraGroupRecruiter string
+@description('Object ID (GUID) of the Entra ID security group of the hiring manager role. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraGroupHiringManager string
+@description('Object ID (GUID) of the Entra ID security group of the HR admin role. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraGroupHrAdmin string
+@description('Object ID (GUID) of the Entra ID security group of the IG auditor role. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraGroupIgAuditor string
+
 param postgresSkuName string = 'Standard_B1ms'
 @allowed(['Burstable', 'GeneralPurpose', 'MemoryOptimized'])
 param postgresTier string = 'Burstable'
@@ -114,7 +140,8 @@ module llm 'modules/llm.bicep' = if (llmEndpointEnabled) {
   }
 }
 
-var containerEnv = [
+// Platform variables: API, worker aur migration job teeno ko milte hain.
+var platformEnv = [
   { name: 'TALENTMATCH_KEY_VAULT_URL', value: data.outputs.keyVaultUrl }
   { name: 'TALENTMATCH_DATABASE_HOST', value: data.outputs.databaseHost }
   { name: 'TALENTMATCH_DATABASE_NAME', value: data.outputs.databaseName }
@@ -125,6 +152,16 @@ var containerEnv = [
   { name: 'TALENTMATCH_LOG_LEVEL', value: logLevel }
   // Picks the user-assigned identity for DefaultAzureCredential.
   { name: 'AZURE_CLIENT_ID', value: appIdentity.properties.clientId }
+]
+
+// Sign-in variables: sirf API ko chahiye (least privilege). Worker aur job ko nahi milte.
+var authEnv = [
+  { name: 'TALENTMATCH_ENTRA_TENANT_ID', value: entraTenantId }
+  { name: 'TALENTMATCH_ENTRA_API_AUDIENCE', value: entraApiAudience }
+  { name: 'TALENTMATCH_ENTRA_GROUP_RECRUITER', value: entraGroupRecruiter }
+  { name: 'TALENTMATCH_ENTRA_GROUP_HIRING_MANAGER', value: entraGroupHiringManager }
+  { name: 'TALENTMATCH_ENTRA_GROUP_HR_ADMIN', value: entraGroupHrAdmin }
+  { name: 'TALENTMATCH_ENTRA_GROUP_IG_AUDITOR', value: entraGroupIgAuditor }
 ]
 
 module apps 'modules/apps.bicep' = if (deployApps) {
@@ -139,7 +176,8 @@ module apps 'modules/apps.bicep' = if (deployApps) {
     registryServer: registry.properties.loginServer
     backendImage: backendImage
     webImage: webImage
-    containerEnv: containerEnv
+    platformEnv: platformEnv
+    apiEnv: concat(platformEnv, authEnv)
     apiMaxReplicas: apiMaxReplicas
   }
   dependsOn: [registryPull]

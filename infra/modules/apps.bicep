@@ -11,7 +11,10 @@ param registryServer string
 @description('Image of the backend. The API, the worker and the migration job use the same image.')
 param backendImage string
 param webImage string
-param containerEnv array
+@description('Variables for the worker and the migration job.')
+param platformEnv array
+@description('Variables for the API. It needs the platform variables and the sign-in variables.')
+param apiEnv array
 param apiMaxReplicas int
 
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' existing = {
@@ -71,7 +74,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'api'
           image: backendImage
           resources: smallContainer
-          env: containerEnv
+          env: apiEnv
           probes: [
             { type: 'Startup', httpGet: { path: '/api/health', port: 8000 }, periodSeconds: 5, failureThreshold: 24 }
             { type: 'Liveness', httpGet: { path: '/api/health', port: 8000 }, periodSeconds: 10, failureThreshold: 3 }
@@ -131,7 +134,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
           image: backendImage
           command: ['python', '-m', 'talentmatch.workers']
           resources: smallContainer
-          env: containerEnv
+          env: platformEnv
         }
       ]
       scale: { minReplicas: 1, maxReplicas: 1 }
@@ -161,7 +164,7 @@ resource migrationJob 'Microsoft.App/jobs@2024-03-01' = {
           image: backendImage
           command: ['python', '-m', 'talentmatch.migrate']
           resources: smallContainer
-          env: containerEnv
+          env: platformEnv
         }
       ]
     }
