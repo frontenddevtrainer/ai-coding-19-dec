@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from azure.core.exceptions import ResourceNotFoundError
 
+from talentmatch.auth.user import Role
 from talentmatch.core.errors import ConfigurationError
 from talentmatch.core.keyvault import KeyVaultSecretSource
 from talentmatch.core.settings import load_config
@@ -39,6 +40,12 @@ def test_valid_environment_gives_settings_and_secrets() -> None:
         "TALENTMATCH_DATABASE_USER",
         "TALENTMATCH_SERVICE_BUS_NAMESPACE",
         "TALENTMATCH_STORAGE_ACCOUNT_NAME",
+        "TALENTMATCH_ENTRA_TENANT_ID",
+        "TALENTMATCH_ENTRA_API_AUDIENCE",
+        "TALENTMATCH_ENTRA_GROUP_RECRUITER",
+        "TALENTMATCH_ENTRA_GROUP_HIRING_MANAGER",
+        "TALENTMATCH_ENTRA_GROUP_HR_ADMIN",
+        "TALENTMATCH_ENTRA_GROUP_IG_AUDITOR",
     ],
 )
 def test_missing_value_stops_startup_and_names_the_variable(
@@ -58,6 +65,10 @@ def test_missing_value_stops_startup_and_names_the_variable(
         ("TALENTMATCH_KEY_VAULT_URL", "not-a-url"),
         ("TALENTMATCH_LOG_LEVEL", "LOUD"),
         ("TALENTMATCH_DATABASE_HOST", ""),
+        ("TALENTMATCH_ENTRA_TENANT_ID", "not-a-guid"),
+        ("TALENTMATCH_ENTRA_API_AUDIENCE", ""),
+        ("TALENTMATCH_ENTRA_GROUP_RECRUITER", "not-a-guid"),
+        ("TALENTMATCH_ENTRA_GROUP_IG_AUDITOR", ""),
     ],
 )
 def test_incorrect_value_stops_startup_and_names_the_variable(
@@ -142,3 +153,22 @@ def test_empty_secret_in_key_vault_stops_startup() -> None:
 
     with pytest.raises(ConfigurationError, match="empty"):
         source.get_secret("database-password")
+
+
+def test_same_group_for_two_roles_stops_startup(
+    valid_environment: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(
+        "TALENTMATCH_ENTRA_GROUP_HR_ADMIN",
+        valid_environment["TALENTMATCH_ENTRA_GROUP_RECRUITER"],
+    )
+
+    with pytest.raises(ConfigurationError, match="TALENTMATCH_ENTRA_GROUP_"):
+        load_config(open_fake_source)
+
+
+@pytest.mark.usefixtures("valid_environment")
+def test_each_group_maps_to_its_role() -> None:
+    settings = load_config(open_fake_source).settings
+
+    assert sorted(settings.role_groups().values()) == sorted(Role)

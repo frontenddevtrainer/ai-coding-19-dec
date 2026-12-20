@@ -53,10 +53,17 @@ jobs:
         env:
           REGISTRY_NAME: ${{ steps.infra.outputs.registry_name }}
           REGISTRY_SERVER: ${{ steps.infra.outputs.registry_server }}
+          ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+          ENTRA_SPA_CLIENT_ID: ${{ vars.ENTRA_SPA_CLIENT_ID }}
+          ENTRA_API_SCOPE: ${{ vars.ENTRA_API_SCOPE }}
         run: |
           az acr login --name "$REGISTRY_NAME"
           docker build --tag "$REGISTRY_SERVER/talentmatch-api:$IMAGE_TAG" backend
-          docker build --tag "$REGISTRY_SERVER/talentmatch-web:$IMAGE_TAG" frontend
+          docker build \
+            --build-arg VITE_ENTRA_TENANT_ID="$ENTRA_TENANT_ID" \
+            --build-arg VITE_ENTRA_CLIENT_ID="$ENTRA_SPA_CLIENT_ID" \
+            --build-arg VITE_ENTRA_API_SCOPE="$ENTRA_API_SCOPE" \
+            --tag "$REGISTRY_SERVER/talentmatch-web:$IMAGE_TAG" frontend
           docker push "$REGISTRY_SERVER/talentmatch-api:$IMAGE_TAG"
           docker push "$REGISTRY_SERVER/talentmatch-web:$IMAGE_TAG"
 
@@ -71,6 +78,12 @@ jobs:
       - name: Deploy the web, API and worker
         env:
           REGISTRY_SERVER: ${{ steps.infra.outputs.registry_server }}
+          TALENTMATCH_ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+          TALENTMATCH_ENTRA_API_AUDIENCE: ${{ vars.ENTRA_API_AUDIENCE }}
+          TALENTMATCH_ENTRA_GROUP_RECRUITER: ${{ vars.ENTRA_GROUP_RECRUITER }}
+          TALENTMATCH_ENTRA_GROUP_HIRING_MANAGER: ${{ vars.ENTRA_GROUP_HIRING_MANAGER }}
+          TALENTMATCH_ENTRA_GROUP_HR_ADMIN: ${{ vars.ENTRA_GROUP_HR_ADMIN }}
+          TALENTMATCH_ENTRA_GROUP_IG_AUDITOR: ${{ vars.ENTRA_GROUP_IG_AUDITOR }}
           TALENTMATCH_DATABASE_ADMIN_PASSWORD: ${{ secrets.TALENTMATCH_DATABASE_ADMIN_PASSWORD }}
           TALENTMATCH_TLS_PFX_BASE64: ${{ secrets.TALENTMATCH_TLS_PFX_BASE64 }}
           TALENTMATCH_TLS_PFX_PASSWORD: ${{ secrets.TALENTMATCH_TLS_PFX_PASSWORD }}

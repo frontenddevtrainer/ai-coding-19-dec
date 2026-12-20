@@ -6,13 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from talentmatch.api.app import create_app
+from talentmatch.auth.verifier import TokenVerifier
 from talentmatch.core.correlation import CORRELATION_HEADER, accept_correlation_id
 from talentmatch.core.settings import AppConfig
 
 
 @pytest.fixture
-def client(app_config: AppConfig) -> TestClient:
-    return TestClient(create_app(app_config))
+def client(app_config: AppConfig, token_verifier: TokenVerifier) -> TestClient:
+    return TestClient(create_app(app_config, token_verifier=token_verifier))
 
 
 def test_health_answers_ok(client: TestClient) -> None:
@@ -49,7 +50,10 @@ def test_response_replaces_an_unsafe_correlation_id(client: TestClient) -> None:
 def test_each_request_is_logged_with_its_correlation_id(
     client: TestClient, log_lines: Callable[[], list[dict[str, object]]]
 ) -> None:
-    client.get("/api/health", headers={CORRELATION_HEADER: "logged-id-12345"})
+    client.get(
+        "/api/health?email=synthetic@example.invalid",
+        headers={CORRELATION_HEADER: "logged-id-12345"},
+    )
 
     event = log_lines()[-1]
     assert event["event"] == "http_request"

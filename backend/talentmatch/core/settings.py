@@ -5,10 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field, HttpUrl, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from talentmatch.auth.user import Role
 from talentmatch.core.errors import ConfigurationError
 from talentmatch.core.keyvault import KeyVaultSecretSource, SecretSource
 
@@ -36,7 +38,24 @@ class Settings(BaseSettings):
     database_user: str = Field(min_length=1)
     service_bus_namespace: str = Field(min_length=1)
     storage_account_name: str = Field(min_length=1)
+    # Tenant ID aur audience public values hain, secret nahi.
+    entra_tenant_id: UUID
+    entra_api_audience: str = Field(min_length=1)
+    # Group object ID (GUID) of the Entra ID security group of each role.
+    entra_group_recruiter: UUID
+    entra_group_hiring_manager: UUID
+    entra_group_hr_admin: UUID
+    entra_group_ig_auditor: UUID
     log_level: LogLevel = "INFO"
+
+    def role_groups(self) -> dict[UUID, Role]:
+        """Return the role that each configured group ID gives."""
+        return {
+            self.entra_group_recruiter: Role.RECRUITER,
+            self.entra_group_hiring_manager: Role.HIRING_MANAGER,
+            self.entra_group_hr_admin: Role.HR_ADMIN,
+            self.entra_group_ig_auditor: Role.IG_AUDITOR,
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,11 +91,21 @@ def load_config(
     except ValidationError as err:
         raise ConfigurationError(_describe_invalid_settings(err)) from err
 
+    _require_distinct_role_groups(settings)
     source = open_secret_source(str(settings.key_vault_url))
     secrets = Secrets(
         database_password=SecretStr(source.get_secret(DATABASE_PASSWORD_SECRET)),
     )
     return AppConfig(settings=settings, secrets=secrets)
+
+
+def _require_distinct_role_groups(settings: Settings) -> None:
+    # Ek group do roles de to zyada access mil sakta hai. Startup par rokte hain.
+    if len(settings.role_groups()) != len(Role):
+        raise ConfigurationError(
+            "Invalid configuration. Each TALENTMATCH_ENTRA_GROUP_* variable "
+            "needs a different group ID."
+        )
 
 
 def _describe_invalid_settings(err: ValidationError) -> str:

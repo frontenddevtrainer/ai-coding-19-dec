@@ -14,6 +14,31 @@ param vnetAddressPrefix string
 param logRetentionDays int = 30
 param logLevel string = 'INFO'
 
+@description('GUID of the Entra ID tenant that signs users in. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraTenantId string
+@description('Audience (aud claim) of access tokens for the API, for example the Application ID URI of the API app registration.')
+@minLength(1)
+param entraApiAudience string
+
+@description('Object ID (GUID) of the Entra ID security group of the recruiter role. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraGroupRecruiter string
+@description('Object ID (GUID) of the Entra ID security group of the hiring manager role. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraGroupHiringManager string
+@description('Object ID (GUID) of the Entra ID security group of the HR admin role. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraGroupHrAdmin string
+@description('Object ID (GUID) of the Entra ID security group of the IG auditor role. It is a public value.')
+@minLength(36)
+@maxLength(36)
+param entraGroupIgAuditor string
+
 param postgresSkuName string = 'Standard_B1ms'
 @allowed(['Burstable', 'GeneralPurpose', 'MemoryOptimized'])
 param postgresTier string = 'Burstable'
@@ -122,6 +147,12 @@ var containerEnv = [
   { name: 'TALENTMATCH_DATABASE_USER', value: databaseAdminLogin }
   { name: 'TALENTMATCH_SERVICE_BUS_NAMESPACE', value: data.outputs.serviceBusNamespace }
   { name: 'TALENTMATCH_STORAGE_ACCOUNT_NAME', value: data.outputs.storageAccountName }
+  { name: 'TALENTMATCH_ENTRA_TENANT_ID', value: entraTenantId }
+  { name: 'TALENTMATCH_ENTRA_API_AUDIENCE', value: entraApiAudience }
+  { name: 'TALENTMATCH_ENTRA_GROUP_RECRUITER', value: entraGroupRecruiter }
+  { name: 'TALENTMATCH_ENTRA_GROUP_HIRING_MANAGER', value: entraGroupHiringManager }
+  { name: 'TALENTMATCH_ENTRA_GROUP_HR_ADMIN', value: entraGroupHrAdmin }
+  { name: 'TALENTMATCH_ENTRA_GROUP_IG_AUDITOR', value: entraGroupIgAuditor }
   { name: 'TALENTMATCH_LOG_LEVEL', value: logLevel }
   // Picks the user-assigned identity for DefaultAzureCredential.
   { name: 'AZURE_CLIENT_ID', value: appIdentity.properties.clientId }
