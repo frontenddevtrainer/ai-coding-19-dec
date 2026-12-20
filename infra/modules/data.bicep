@@ -28,7 +28,7 @@ param keyVaultPurgeProtection bool
 var keyVaultName = take('kv-${namePrefix}-${uniqueSuffix}', 24)
 var storageName = take('st${replace(namePrefix, '-', '')}${uniqueSuffix}', 24)
 
-var keyVaultSecretsUserRole = '4633458b-17de-408a-b874-0521c4b12d4a'
+var keyVaultSecretsUserRole = '4633458b-17de-408a-b874-0445c86b69e6'
 var storageBlobDataContributorRole = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 var serviceBusDataOwnerRole = '090c5cfd-751d-490a-894a-3ce6f1109419'
 
