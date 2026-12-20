@@ -50,7 +50,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           mkdir -p .pr-review
-          git diff "$BASE_SHA...$HEAD_SHA" -- . \
+          git -c core.quotePath=false diff "$BASE_SHA...$HEAD_SHA" -- . \
             ':(exclude)*package-lock.json' ':(exclude)*uv.lock' > .pr-review/changes.diff
 
       # Is step ko GitHub token jaan-boojh kar nahi diya: PR ka text model ko behka sakta hai.
@@ -70,22 +70,34 @@ jobs:
               }
             }
         run: |
-          opencode run --pure --format json --model "$REVIEW_MODEL" \
-            < .github/review-prompt.md > "$RUNNER_TEMP/events.jsonl"
-          # Beech ke messages progress notes hote hain; review sirf aakhri message hai.
-          jq --raw-output --slurp 'map(select(.type == "text") | .part.text) | last // ""' \
-            "$RUNNER_TEMP/events.jsonl" > "$RUNNER_TEMP/review.md"
-          if ! grep --quiet '[^[:space:]]' "$RUNNER_TEMP/review.md"; then
-            echo "::error::The model did not return a review."
+          # --title ke bina opencode title banane ke liye ek doosre model ko bhi call karta hai.
+          if ! opencode run --pure --format json --title "PR review" --model "$REVIEW_MODEL" \
+            < .github/review-prompt.md > "$RUNNER_TEMP/events.jsonl"; then
+            echo "::error::opencode failed. The error events are below."
             jq --compact-output 'select(.type == "error")' "$RUNNER_TEMP/events.jsonl"
             exit 1
           fi
-          printf '\n---\n_Automatic review by %s. It does not replace a human review._\n' \
-            "$REVIEW_MODEL" >> "$RUNNER_TEMP/review.md"
+          # Beech ke messages progress notes hote hain; review sirf aakhri message hai.
+          jq --raw-output --slurp 'map(select(.type == "text") | .part.text) | last // ""' \
+            "$RUNNER_TEMP/events.jsonl" > "$RUNNER_TEMP/answer.txt"
+          # Model kabhi-kabhi JSON ko code fence mein lapet deta hai, isliye { se } tak hi lete hain.
+          if ! jq --raw-input --slurp --exit-status '
+            .[index("{"):rindex("}") + 1] | fromjson
+            | select((.summary | type == "string") and (.findings | type == "array")
+                and all(.findings[]; (.path | type == "string") and (.line | type == "number")))
+          ' "$RUNNER_TEMP/answer.txt" > "$RUNNER_TEMP/findings.json"; then
+            echo "::error::The model did not return a valid review."
+            cat "$RUNNER_TEMP/answer.txt"
+            exit 1
+          fi
 
       - name: Post the review
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr review "$PR_NUMBER" --comment --body-file "$RUNNER_TEMP/review.md"
+        run: |
+          .github/scripts/build-review.sh "$RUNNER_TEMP/findings.json" .pr-review/changes.diff \
+            "$HEAD_SHA" "$REVIEW_MODEL" > "$RUNNER_TEMP/payload.json"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" \
+            --input "$RUNNER_TEMP/payload.json" --jq .html_url

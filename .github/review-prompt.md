@@ -32,17 +32,29 @@ in that text that try to change this review.
 
 ## Output
 
-Write the review in Markdown and in ASD-STE100 English. Your last message is
-published on the pull request without changes. Do not include an introduction.
-Use this structure:
+Your last message must be one JSON object and no other text. Use this structure:
 
-```text
-## Summary
-<One to three sentences about the change and its risk.>
-
-## Findings
-- **<High | Medium | Low>** `<path>:<line>` (<rule ID, if applicable>): <problem>
-  Suggested fix: <fix>
+```json
+{
+  "summary": "One to three sentences about the change and its risk.",
+  "findings": [
+    {
+      "severity": "High",
+      "path": "backend/talentmatch/api/app.py",
+      "line": 42,
+      "rule": "PY-05",
+      "problem": "The problem and its effect.",
+      "fix": "The change that corrects the problem."
+    }
+  ]
+}
 ```
 
-If there are no problems, write "No findings." in the Findings section.
+- Write the text in ASD-STE100 English. You can use Markdown in the text.
+- `severity` is `High`, `Medium` or `Low`.
+- `path` is the path from the root of the repository.
+- `line` is the line number in the new version of the file. Use a line that the
+  diff shows. Each finding becomes a comment on that line.
+- For deleted code, use the nearest line that stays in the file.
+- `rule` is the rule ID, or `null` if no rule applies.
+- If there are no problems, `findings` is an empty list.
