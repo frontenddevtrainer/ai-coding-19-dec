@@ -68,3 +68,5 @@ jobs:
         run: |
           az bicep install
           az bicep build --file infra/main.bicep --stdout > /dev/null
+      - name: Test the error log grouping script
+        run: infra/scripts/test-group-error-logs.sh
